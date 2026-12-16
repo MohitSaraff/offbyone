@@ -1,0 +1,39 @@
+# Chaquopy Python bridge & isolated runner callback
+-keep class com.chaquo.python.** { *; }
+-dontwarn com.chaquo.python.**
+
+-keep class com.example.offbyone.core.judge.PythonRunnerService { *; }
+-keep class com.example.offbyone.core.judge.PythonRunnerService$CaseProgressCallback {
+    public *;
+}
+-keep class com.example.offbyone.core.judge.IPythonRunnerService { *; }
+-keep class com.example.offbyone.core.judge.IPythonRunnerService$** { *; }
+-keep class com.example.offbyone.core.judge.IPythonRunnerCallback { *; }
+-keep class com.example.offbyone.core.judge.IPythonRunnerCallback$** { *; }
+
+# kotlinx.serialization models & companion serializers
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.SerializationKt
+-keep,includedescriptorclasses class com.example.offbyone.**$$serializer { *; }
+-keepclassmembers class com.example.offbyone.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.example.offbyone.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# Retrofit service interface & OkHttp
+-keepattributes Signature, Exceptions
+-keep interface com.example.offbyone.core.network.DsaApiService { *; }
+-dontwarn org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement
+
+# Sora Editor & TextMate
+-keep class io.github.rosemoe.sora.event.ContentChangeEvent { *; }
+-keep class io.github.rosemoe.sora.event.Event { *; }
+-dontwarn io.github.rosemoe.sora.**
+-dontwarn org.eclipse.tm4e.**
+-dontwarn org.jcodings.**
+-dontwarn org.joni.**
+
+# Room entities
+-keep class com.example.offbyone.core.database.** { *; }

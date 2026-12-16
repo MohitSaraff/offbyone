@@ -1,0 +1,140 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Python",
+  "scopeName": "source.python",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#keywords" },
+    { "include": "#builtins" },
+    { "include": "#class-def" },
+    { "include": "#function-def" },
+    { "include": "#decorators" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.number-sign.python",
+          "match": "#.*$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.triple.python",
+          "begin": "([rRfFbBuU]{0,2})\"\"\"",
+          "end": "\"\"\"",
+          "patterns": [
+            { "name": "constant.character.escape.python", "match": "\\\\." }
+          ]
+        },
+        {
+          "name": "string.quoted.triple.single.python",
+          "begin": "([rRfFbBuU]{0,2})'''",
+          "end": "'''",
+          "patterns": [
+            { "name": "constant.character.escape.python", "match": "\\\\." }
+          ]
+        },
+        {
+          "name": "string.quoted.double.python",
+          "begin": "([rRfFbBuU]{0,2})\"",
+          "end": "\"|$",
+          "patterns": [
+            { "name": "constant.character.escape.python", "match": "\\\\." }
+          ]
+        },
+        {
+          "name": "string.quoted.single.python",
+          "begin": "([rRfFbBuU]{0,2})'",
+          "end": "'|$",
+          "patterns": [
+            { "name": "constant.character.escape.python", "match": "\\\\." }
+          ]
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.python",
+          "match": "\\b(0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|[0-9][0-9_]*(\\.[0-9_]+)?([eE][+-]?[0-9_]+)?j?)\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.python",
+          "match": "\\b(if|elif|else|for|while|break|continue|pass|return|yield|try|except|finally|raise|with|as|import|from|assert|del|match|case|async|await)\\b"
+        },
+        {
+          "name": "keyword.operator.logical.python",
+          "match": "\\b(and|or|not|in|is)\\b"
+        },
+        {
+          "name": "storage.type.python",
+          "match": "\\b(def|class|lambda|global|nonlocal)\\b"
+        },
+        {
+          "name": "constant.language.python",
+          "match": "\\b(True|False|None)\\b"
+        },
+        {
+          "name": "variable.language.self.python",
+          "match": "\\b(self|cls)\\b"
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.python",
+          "match": "\\b(abs|all|any|bin|bool|bytearray|bytes|callable|chr|classmethod|compile|complex|dict|dir|divmod|enumerate|eval|exec|filter|float|format|frozenset|getattr|globals|hasattr|hash|help|hex|id|input|int|isinstance|issubclass|iter|len|list|locals|map|max|memoryview|min|next|object|oct|open|ord|pow|print|property|range|repr|reversed|round|set|setattr|slice|sorted|staticmethod|str|sum|super|tuple|type|vars|zip|List|Dict|Set|Tuple|Optional|Any|deque|defaultdict|Counter|heappush|heappop|heapify|bisect_left|bisect_right|inf)\\b"
+        }
+      ]
+    },
+    "class-def": {
+      "patterns": [
+        {
+          "match": "\\b(class)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.class.python" },
+            "2": { "name": "entity.name.type.class.python" }
+          }
+        }
+      ]
+    },
+    "function-def": {
+      "patterns": [
+        {
+          "match": "\\b(def)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.function.python" },
+            "2": { "name": "entity.name.function.python" }
+          }
+        }
+      ]
+    },
+    "decorators": {
+      "patterns": [
+        {
+          "name": "entity.name.function.decorator.python",
+          "match": "^\\s*@[A-Za-z_][A-Za-z0-9_.]*"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.python",
+          "match": "->|:=|==|!=|<=|>=|\\*\\*|//|<<|>>|[+\\-*/%&|^~<>!=]"
+        }
+      ]
+    }
+  }
+}

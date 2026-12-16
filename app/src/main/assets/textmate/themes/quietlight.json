@@ -1,0 +1,48 @@
+{
+  "name": "OffByOne Light",
+  "type": "light",
+  "colors": {
+    "editor.background": "#FFFFFF",
+    "editor.foreground": "#0F172A",
+    "editorLineNumber.foreground": "#94A3B8",
+    "editorLineNumber.activeForeground": "#0F766E",
+    "editor.lineHighlightBackground": "#F1F5F9",
+    "editor.selectionBackground": "#CCFBF1",
+    "editorCursor.foreground": "#0F766E",
+    "editorIndentGuide.background": "#E2E8F0"
+  },
+  "tokenColors": [
+    {
+      "scope": ["comment", "comment.line.number-sign.python"],
+      "settings": { "foreground": "#64748B", "fontStyle": "italic" }
+    },
+    {
+      "scope": ["string", "string.quoted.double.python", "string.quoted.single.python", "string.quoted.triple.python", "string.quoted.triple.single.python"],
+      "settings": { "foreground": "#0369A1" }
+    },
+    {
+      "scope": ["constant.numeric.python", "constant.language.python"],
+      "settings": { "foreground": "#0284C7" }
+    },
+    {
+      "scope": ["keyword.control.python", "keyword.operator.logical.python", "storage.type.python", "storage.type.class.python", "storage.type.function.python"],
+      "settings": { "foreground": "#BE123C" }
+    },
+    {
+      "scope": ["entity.name.function.python", "entity.name.function.decorator.python"],
+      "settings": { "foreground": "#6D28D9" }
+    },
+    {
+      "scope": ["entity.name.type.class.python", "support.function.builtin.python"],
+      "settings": { "foreground": "#0F766E" }
+    },
+    {
+      "scope": ["variable.language.self.python"],
+      "settings": { "foreground": "#C2410C", "fontStyle": "italic" }
+    },
+    {
+      "scope": ["keyword.operator.python", "constant.character.escape.python"],
+      "settings": { "foreground": "#B45309" }
+    }
+  ]
+}
