@@ -29,6 +29,13 @@ data class ProblemSummary(
 )
 
 @Immutable
+data class RandomProblemsBatch(
+    val totalAvailable: Int,
+    val problems: List<ProblemSummary>,
+    val isOfflineFallback: Boolean = false
+)
+
+@Immutable
 data class ProblemDetail(
     val id: Int,
     val slug: String,
@@ -97,7 +104,32 @@ data class RoadmapModule(
     val order: Int,
     val conceptCardMd: String,
     val keyTemplatesMd: String,
-    val problemSlugs: List<String>
+    val problemSlugs: List<String>,
+    val batchSize: Int = 8,
+    val totalProblemCount: Int = problemSlugs.size,
+    val hasMoreProblems: Boolean = false
+)
+
+@Immutable
+data class RoadmapTopicSession(
+    val roadmapId: String,
+    val moduleId: String,
+    val pattern: String,
+    val audience: String,
+    val seed: String,
+    val nextOffset: Int,
+    val extraSlugs: List<String>,
+    val hasMore: Boolean,
+    val updatedAt: Long = 0L
+)
+
+@Immutable
+data class RoadmapBatchLoadResult(
+    val addedSlugs: List<String>,
+    val allExtraSlugs: List<String>,
+    val hasMore: Boolean,
+    val nextOffset: Int,
+    val failedDetailSlugs: List<String> = emptyList()
 )
 
 @Immutable

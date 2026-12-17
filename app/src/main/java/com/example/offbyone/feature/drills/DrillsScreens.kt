@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -41,12 +44,8 @@ import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -59,6 +58,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -86,6 +86,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.offbyone.core.ui.components.AestheticCard
 import com.example.offbyone.core.ui.components.AsyncMarkdown
 import com.example.offbyone.core.ui.components.DifficultyBadge
+import com.example.offbyone.core.ui.components.MonochromePillChip
+import com.example.offbyone.core.ui.components.TactileButton
 import com.example.offbyone.core.ui.theme.LocalCodeFontSize
 import com.example.offbyone.core.ui.theme.LocalSemanticColors
 import com.example.offbyone.core.ui.theme.MonoTabularStyle
@@ -124,7 +126,9 @@ fun PatternSprintScreen(
                         if (state.drills.isNotEmpty()) {
                             Text(
                                 text = "Drill ${state.currentIndex + 1} of ${state.drills.size}",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MonoTabularStyle.copy(
+                                    fontSize = MaterialTheme.typography.labelSmall.fontSize
+                                ),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -142,28 +146,26 @@ fun PatternSprintScreen(
                     if (state.currentDrill != null) {
                         val urgent = state.secondsRemaining <= 10 && !state.isSubmitted
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (urgent) {
-                                semantics.wa.copy(alpha = 0.16f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainer
-                            },
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (urgent) semantics.waContainer else semantics.streakContainer,
                             border = BorderStroke(
-                                1.dp,
-                                if (urgent) semantics.wa.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant
+                                1.5.dp,
+                                if (urgent) semantics.wa.copy(alpha = 0.5f) else semantics.streakAccent.copy(alpha = 0.5f)
                             ),
+                            tonalElevation = 0.dp,
+                            shadowElevation = 0.dp,
                             modifier = Modifier.padding(end = 12.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Timer,
                                     contentDescription = "Remaining time",
-                                    modifier = Modifier.size(16.dp),
-                                    tint = if (urgent) semantics.wa else MaterialTheme.colorScheme.primary
+                                    modifier = Modifier.size(15.dp),
+                                    tint = if (urgent) semantics.wa else semantics.streakText
                                 )
                                 Text(
                                     text = "${state.secondsRemaining}s",
@@ -171,7 +173,7 @@ fun PatternSprintScreen(
                                         fontSize = MaterialTheme.typography.labelLarge.fontSize,
                                         fontWeight = FontWeight.Bold
                                     ),
-                                    color = if (urgent) semantics.wa else MaterialTheme.colorScheme.onSurface
+                                    color = if (urgent) semantics.wa else semantics.streakText
                                 )
                             }
                         }
@@ -191,7 +193,10 @@ fun PatternSprintScreen(
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        trackColor = MaterialTheme.colorScheme.outlineVariant
+                    )
                 }
             }
 
@@ -223,12 +228,12 @@ fun PatternSprintScreen(
                         color = if (state.secondsRemaining <= 10 && !state.isSubmitted) {
                             semantics.wa
                         } else {
-                            MaterialTheme.colorScheme.primary
+                            semantics.streakAccent
                         },
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        trackColor = MaterialTheme.colorScheme.outlineVariant,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(3.dp)
+                            .height(4.dp)
                     )
 
                     Column(
@@ -237,21 +242,29 @@ fun PatternSprintScreen(
                             .verticalScroll(rememberScrollState())
                             .navigationBarsPadding()
                             .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Drill quick switcher
+                        // Drill quick switcher (LazyRow so 3,900+ drills compose lazily)
                         if (state.drills.size > 1) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            val chipListState = rememberLazyListState()
+                            LaunchedEffect(state.currentIndex) {
+                                if (state.currentIndex in state.drills.indices) {
+                                    chipListState.animateScrollToItem(state.currentIndex)
+                                }
+                            }
+                            LazyRow(
+                                state = chipListState,
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                state.drills.forEachIndexed { idx, _ ->
-                                    FilterChip(
+                                itemsIndexed(
+                                    items = state.drills,
+                                    key = { idx, item -> "${idx}_${item.id}" }
+                                ) { idx, _ ->
+                                    MonochromePillChip(
                                         selected = idx == state.currentIndex,
-                                        onClick = { viewModel.selectDrill(idx) },
-                                        label = { Text("#${idx + 1}") }
+                                        label = "#${idx + 1}",
+                                        onClick = { viewModel.selectDrill(idx) }
                                     )
                                 }
                             }
@@ -281,11 +294,15 @@ fun PatternSprintScreen(
                                 Text(
                                     text = "Problem Statement",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 when {
                                     state.isFetchingStatement -> {
-                                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                        LinearProgressIndicator(
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            trackColor = MaterialTheme.colorScheme.outlineVariant,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
                                         Text(
                                             text = "Loading full problem statement…",
                                             style = MaterialTheme.typography.bodySmall,
@@ -335,6 +352,7 @@ fun PatternSprintScreen(
                             state.patternOptions.forEach { opt ->
                                 SprintOptionChip(
                                     label = opt,
+                                    monospace = false,
                                     selected = state.selectedPattern == opt,
                                     revealed = state.isSubmitted,
                                     isCorrectOption = opt == drill.correctPattern,
@@ -358,6 +376,7 @@ fun PatternSprintScreen(
                             state.timeOptions.forEach { opt ->
                                 SprintOptionChip(
                                     label = opt,
+                                    monospace = true,
                                     selected = state.selectedTime == opt,
                                     revealed = state.isSubmitted,
                                     isCorrectOption = opt == drill.correctTimeComplexity,
@@ -381,6 +400,7 @@ fun PatternSprintScreen(
                             state.spaceOptions.forEach { opt ->
                                 SprintOptionChip(
                                     label = opt,
+                                    monospace = true,
                                     selected = state.selectedSpace == opt,
                                     revealed = state.isSubmitted,
                                     isCorrectOption = opt == drill.correctSpaceComplexity,
@@ -393,20 +413,15 @@ fun PatternSprintScreen(
                         }
 
                         if (!state.isSubmitted) {
-                            Button(
+                            TactileButton(
                                 onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     viewModel.submit(timedOut = false)
                                 },
                                 enabled = state.selectedPattern != null &&
                                     state.selectedTime != null &&
-                                    state.selectedSpace != null,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
+                                    state.selectedSpace != null
                             ) {
-                                Text("Check Answer")
+                                Text("Check Answer", style = MaterialTheme.typography.labelLarge)
                             }
                         } else {
                             AestheticCard(
@@ -418,22 +433,28 @@ fun PatternSprintScreen(
                                 ) {
                                     Text(
                                         text = if (state.timedOut) {
-                                            "Time's up! Score: ${state.scoreCount} / 3"
+                                            "Time's up · ${state.scoreCount}/3"
                                         } else {
-                                            "Result: ${state.scoreCount} / 3"
+                                            "Result · ${state.scoreCount}/3"
                                         },
-                                        style = MaterialTheme.typography.titleMedium,
+                                        style = MonoTabularStyle.copy(
+                                            fontSize = MaterialTheme.typography.titleMedium.fontSize,
+                                            fontWeight = FontWeight.Bold
+                                        ),
                                         color = if (state.scoreCount == 3) semantics.ac else semantics.tle
                                     )
                                     Text(
-                                        text = "Pattern: ${drill.correctPattern} · Time: ${drill.correctTimeComplexity} · Space: ${drill.correctSpaceComplexity}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary
+                                        text = "${drill.correctPattern} · ${drill.correctTimeComplexity} · ${drill.correctSpaceComplexity}",
+                                        style = MonoTabularStyle.copy(
+                                            fontSize = MaterialTheme.typography.bodySmall.fontSize
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     if (drill.explanation.isNotBlank()) {
                                         Text(
                                             text = drill.explanation,
-                                            style = MaterialTheme.typography.bodyMedium
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
@@ -445,7 +466,8 @@ fun PatternSprintScreen(
                             ) {
                                 OutlinedButton(
                                     onClick = { onOpenProblem(drill.problemSlug) },
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 48.dp)
@@ -455,14 +477,11 @@ fun PatternSprintScreen(
                                     Text("Solve in IDE")
                                 }
                                 if (state.drills.size > 1) {
-                                    Button(
+                                    TactileButton(
                                         onClick = viewModel::nextDrill,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
+                                        modifier = Modifier.weight(1f)
                                     ) {
-                                        Text("Next Drill")
+                                        Text("Next Drill", style = MaterialTheme.typography.labelLarge)
                                     }
                                 }
                             }
@@ -477,6 +496,7 @@ fun PatternSprintScreen(
 @Composable
 private fun SprintOptionChip(
     label: String,
+    monospace: Boolean,
     selected: Boolean,
     revealed: Boolean,
     isCorrectOption: Boolean,
@@ -484,16 +504,22 @@ private fun SprintOptionChip(
 ) {
     val semantics = LocalSemanticColors.current
     val borderColor = when {
-        revealed && isCorrectOption -> semantics.ac
-        revealed && selected && !isCorrectOption -> semantics.wa
+        revealed && isCorrectOption -> semantics.ac.copy(alpha = 0.55f)
+        revealed && selected && !isCorrectOption -> semantics.wa.copy(alpha = 0.55f)
         selected -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.outlineVariant
     }
     val containerColor = when {
-        revealed && isCorrectOption -> semantics.ac.copy(alpha = 0.14f)
-        revealed && selected && !isCorrectOption -> semantics.wa.copy(alpha = 0.14f)
-        selected -> MaterialTheme.colorScheme.primaryContainer
-        else -> MaterialTheme.colorScheme.surface
+        revealed && isCorrectOption -> semantics.acContainer
+        revealed && selected && !isCorrectOption -> semantics.waContainer
+        selected -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val textColor = when {
+        revealed && isCorrectOption -> semantics.ac
+        revealed && selected && !isCorrectOption -> semantics.wa
+        selected -> MaterialTheme.colorScheme.onPrimary
+        else -> MaterialTheme.colorScheme.onSurface
     }
 
     Surface(
@@ -502,6 +528,8 @@ private fun SprintOptionChip(
         shape = RoundedCornerShape(10.dp),
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
         modifier = Modifier.heightIn(min = 48.dp)
     ) {
         Box(
@@ -510,8 +538,15 @@ private fun SprintOptionChip(
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                style = if (monospace) {
+                    MonoTabularStyle.copy(
+                        fontSize = MaterialTheme.typography.labelLarge.fontSize,
+                        fontWeight = FontWeight.Medium
+                    )
+                } else {
+                    MaterialTheme.typography.labelLarge
+                },
+                color = textColor
             )
         }
     }
@@ -584,7 +619,10 @@ fun ParsonsScreen(
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        trackColor = MaterialTheme.colorScheme.outlineVariant
+                    )
                 }
             }
 
@@ -620,17 +658,25 @@ fun ParsonsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     if (state.drills.size > 1) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        val chipListState = rememberLazyListState()
+                        LaunchedEffect(state.currentIndex) {
+                            if (state.currentIndex in state.drills.indices) {
+                                chipListState.animateScrollToItem(state.currentIndex)
+                            }
+                        }
+                        LazyRow(
+                            state = chipListState,
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            state.drills.forEachIndexed { idx, _ ->
-                                FilterChip(
+                            itemsIndexed(
+                                items = state.drills,
+                                key = { idx, item -> "${idx}_${item.id}" }
+                            ) { idx, _ ->
+                                MonochromePillChip(
                                     selected = idx == state.currentIndex,
-                                    onClick = { viewModel.selectDrill(idx) },
-                                    label = { Text("Puzzle #${idx + 1}") }
+                                    label = "Puzzle #${idx + 1}",
+                                    onClick = { viewModel.selectDrill(idx) }
                                 )
                             }
                         }
@@ -642,7 +688,7 @@ fun ParsonsScreen(
                     ) {
                         DifficultyBadge(difficulty = drill.difficulty)
                         Text(
-                            text = "Drag handles or use arrows to reorder & indent (4 spaces/level)",
+                            text = "Reorder blocks & adjust 4-space indentation",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -652,7 +698,7 @@ fun ParsonsScreen(
                         AsyncMarkdown(content = drill.promptSummaryMd)
                     }
 
-                    // Draggable + Button-controlled Code Blocks with Indent Guide Rails
+                    // Draggable + Button-controlled Code Blocks with Monochrome Indent Guide Rails
                     state.blocks.forEachIndexed { idx, block ->
                         val isDragged = draggedId == block.id
                         val isWrong = state.checkResult?.wrongBlockIds?.contains(block.id) == true
@@ -662,22 +708,22 @@ fun ParsonsScreen(
                         currentItemIndex = idx
 
                         val borderColor = when {
-                            isDragged -> MaterialTheme.colorScheme.primary
-                            isCheckedSuccess -> semantics.ac
-                            isWrong -> semantics.wa
+                            isDragged -> MaterialTheme.colorScheme.onSurface
+                            isCheckedSuccess -> semantics.ac.copy(alpha = 0.65f)
+                            isWrong -> semantics.wa.copy(alpha = 0.65f)
                             else -> MaterialTheme.colorScheme.outlineVariant
                         }
 
-                        Card(
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isDragged) {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                } else {
-                                    MaterialTheme.colorScheme.surface
-                                }
-                            ),
-                            border = BorderStroke(if (isDragged) 2.dp else 1.dp, borderColor),
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isDragged) {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                            border = BorderStroke(if (isDragged) 2.dp else 1.5.dp, borderColor),
+                            tonalElevation = 0.dp,
+                            shadowElevation = 0.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .zIndex(if (isDragged) 10f else 0f)
@@ -690,7 +736,7 @@ fun ParsonsScreen(
                         ) {
                             Column(
                                 modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -747,8 +793,10 @@ fun ParsonsScreen(
                                                 }
                                         )
                                         Text(
-                                            text = "Indent ${block.userIndentLevel} (${block.userIndentLevel * 4}sp)",
-                                            style = MaterialTheme.typography.labelSmall,
+                                            text = "INDENT ${block.userIndentLevel} (${block.userIndentLevel * 4}sp)",
+                                            style = MonoTabularStyle.copy(
+                                                fontSize = MaterialTheme.typography.labelSmall.fontSize
+                                            ),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
@@ -806,8 +854,11 @@ fun ParsonsScreen(
                                 }
 
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = semantics.codeSurface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = 0.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
@@ -815,24 +866,22 @@ fun ParsonsScreen(
                                             .fillMaxWidth()
                                             .height(IntrinsicSize.Min)
                                             .horizontalScroll(rememberScrollState())
-                                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         if (block.userIndentLevel > 0) {
                                             Row(
-                                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(16.dp),
                                                 modifier = Modifier
                                                     .fillMaxHeight()
-                                                    .padding(end = 10.dp)
+                                                    .padding(end = 12.dp)
                                             ) {
                                                 repeat(block.userIndentLevel) {
                                                     Box(
                                                         modifier = Modifier
                                                             .width(2.dp)
                                                             .fillMaxHeight()
-                                                            .background(
-                                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                                                            )
+                                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
                                                     )
                                                 }
                                             }
@@ -857,12 +906,12 @@ fun ParsonsScreen(
                             borderColor = if (res.isAllCorrect) semantics.ac else semantics.wa
                         ) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
+                                modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
                                     text = if (res.isAllCorrect) {
-                                        "Solved! All ${res.totalBlocks} blocks are ordered and indented correctly."
+                                        "Solved · ${res.totalBlocks}/${res.totalBlocks} blocks"
                                     } else {
                                         "Not quite yet"
                                     },
@@ -870,8 +919,10 @@ fun ParsonsScreen(
                                     color = if (res.isAllCorrect) semantics.ac else semantics.wa
                                 )
                                 Text(
-                                    text = "Order: ${if (res.orderCorrect) "Correct" else "Needs reordering"} · Indentation: ${res.indentCorrectCount}/${res.totalBlocks} correct",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    text = "Order: ${if (res.orderCorrect) "Correct" else "Needs reordering"} · Indentation: ${res.indentCorrectCount}/${res.totalBlocks}",
+                                    style = MonoTabularStyle.copy(
+                                        fontSize = MaterialTheme.typography.bodySmall.fontSize
+                                    ),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -884,7 +935,8 @@ fun ParsonsScreen(
                     ) {
                         OutlinedButton(
                             onClick = viewModel::toggleShowSolution,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
@@ -893,26 +945,21 @@ fun ParsonsScreen(
                             Spacer(Modifier.width(6.dp))
                             Text(if (state.showSolution) "Hide Answer" else "Solution")
                         }
-                        Button(
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                viewModel.checkSolution()
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
+                        TactileButton(
+                            onClick = viewModel::checkSolution,
+                            modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Outlined.CheckCircle, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
-                            Text("Check")
+                            Text("Check", style = MaterialTheme.typography.labelLarge)
                         }
                     }
 
                     if (state.checkResult?.isAllCorrect == true) {
                         OutlinedButton(
                             onClick = { onOpenProblem(drill.problemSlug) },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
@@ -928,15 +975,15 @@ fun ParsonsScreen(
                         val orderedText = drill.correctOrder.mapNotNull { id ->
                             blocksById[id]?.let { b -> formatParsonsBlock(b.code, b.indentLevel) }
                         }.joinToString("\n")
-                        AestheticCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                        AestheticCard(containerColor = semantics.codeSurface) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
+                                modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
                                     text = "Verified Solution",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = orderedText,

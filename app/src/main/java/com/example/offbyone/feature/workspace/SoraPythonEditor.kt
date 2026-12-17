@@ -213,8 +213,9 @@ fun PythonSymbolAccessoryBar(
     val haptics = LocalHapticFeedback.current
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 0.dp
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
     ) {
         Column {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -222,7 +223,7 @@ fun PythonSymbolAccessoryBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
@@ -253,18 +254,32 @@ fun PythonSymbolAccessoryBar(
                     modifier = Modifier
                         .weight(1f)
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     PYTHON_SYMBOLS.forEach { symbol ->
+                        val isTab = symbol == "Tab"
                         Surface(
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 controller.insertSymbol(symbol)
                             },
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isTab) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (isTab) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                }
+                            ),
+                            tonalElevation = 0.dp,
+                            shadowElevation = 0.dp,
                             modifier = Modifier.height(36.dp)
                         ) {
                             Box(
@@ -272,13 +287,13 @@ fun PythonSymbolAccessoryBar(
                                 modifier = Modifier.padding(horizontal = 11.dp)
                             ) {
                                 Text(
-                                    text = if (symbol == "Tab") "TAB" else symbol,
+                                    text = if (isTab) "TAB" else symbol,
                                     fontFamily = FontFamily.Monospace,
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = if (symbol == "Tab") {
-                                        MaterialTheme.colorScheme.primary
+                                    color = if (isTab) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
                                     } else {
-                                        MaterialTheme.colorScheme.onSurface
+                                        MaterialTheme.colorScheme.onSurfaceVariant
                                     }
                                 )
                             }

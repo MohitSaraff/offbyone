@@ -1,0 +1,28 @@
+{
+  "totalAvailable": 3031,
+  "returned": 2,
+  "problems": [
+    {
+      "id": 217,
+      "slug": "array-contains-duplicate",
+      "title": "Contains Duplicate",
+      "difficulty": "Easy",
+      "pattern": "Hashing",
+      "topics": ["Array", "Hash Table"],
+      "acceptanceRate": null,
+      "hasPythonJudge": true,
+      "detailPath": "/data/problems/array-contains-duplicate.json"
+    },
+    {
+      "id": 1402,
+      "slug": "array-contains-element-recursive",
+      "title": "Array Contains Element (Recursive)",
+      "difficulty": "Easy",
+      "pattern": "Recursion",
+      "topics": ["Array", "Recursion", "dataset"],
+      "acceptanceRate": null,
+      "hasPythonJudge": false,
+      "detailPath": "/data/problems/array-contains-element-recursive.json"
+    }
+  ]
+}

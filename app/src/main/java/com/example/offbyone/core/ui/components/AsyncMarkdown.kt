@@ -64,10 +64,10 @@ fun AsyncMarkdown(
 
     val colors = markdownColor(
         text = MaterialTheme.colorScheme.onBackground,
-        codeBackground = MaterialTheme.colorScheme.surfaceContainer,
+        codeBackground = semanticColors.codeSurface,
         inlineCodeBackground = MaterialTheme.colorScheme.surfaceContainerHigh,
         dividerColor = MaterialTheme.colorScheme.outlineVariant,
-        tableBackground = MaterialTheme.colorScheme.surface
+        tableBackground = MaterialTheme.colorScheme.surfaceContainerLow
     )
 
     val typography = markdownTypography(

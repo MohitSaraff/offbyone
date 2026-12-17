@@ -1,20 +1,20 @@
 {
-  "name": "OffByOne Dark",
+  "name": "OffByOne Cozy Midnight Navy",
   "type": "dark",
   "colors": {
-    "editor.background": "#11161D",
-    "editor.foreground": "#E6EDF3",
-    "editorLineNumber.foreground": "#4B5563",
-    "editorLineNumber.activeForeground": "#2DD4BF",
-    "editor.lineHighlightBackground": "#1A222C",
-    "editor.selectionBackground": "#1F4E4A",
-    "editorCursor.foreground": "#2DD4BF",
-    "editorIndentGuide.background": "#232C37"
+    "editor.background": "#15182E",
+    "editor.foreground": "#F8FAFC",
+    "editorLineNumber.foreground": "#6D7599",
+    "editorLineNumber.activeForeground": "#F8FAFC",
+    "editor.lineHighlightBackground": "#1C1F38",
+    "editor.selectionBackground": "#2A2356",
+    "editorCursor.foreground": "#8B6BFF",
+    "editorIndentGuide.background": "#2E3359"
   },
   "tokenColors": [
     {
       "scope": ["comment", "comment.line.number-sign.python"],
-      "settings": { "foreground": "#6E7681", "fontStyle": "italic" }
+      "settings": { "foreground": "#6D7599", "fontStyle": "italic" }
     },
     {
       "scope": ["string", "string.quoted.double.python", "string.quoted.single.python", "string.quoted.triple.python", "string.quoted.triple.single.python"],
@@ -22,27 +22,27 @@
     },
     {
       "scope": ["constant.numeric.python", "constant.language.python"],
-      "settings": { "foreground": "#79C0FF" }
+      "settings": { "foreground": "#FFB830" }
     },
     {
       "scope": ["keyword.control.python", "keyword.operator.logical.python", "storage.type.python", "storage.type.class.python", "storage.type.function.python"],
-      "settings": { "foreground": "#FF7B72" }
+      "settings": { "foreground": "#FB7185" }
     },
     {
       "scope": ["entity.name.function.python", "entity.name.function.decorator.python"],
-      "settings": { "foreground": "#D2A8FF" }
+      "settings": { "foreground": "#C084FC" }
     },
     {
       "scope": ["entity.name.type.class.python", "support.function.builtin.python"],
-      "settings": { "foreground": "#2DD4BF" }
+      "settings": { "foreground": "#2EE59D" }
     },
     {
       "scope": ["variable.language.self.python"],
-      "settings": { "foreground": "#FFA657", "fontStyle": "italic" }
+      "settings": { "foreground": "#FCD34D", "fontStyle": "italic" }
     },
     {
       "scope": ["keyword.operator.python", "constant.character.escape.python"],
-      "settings": { "foreground": "#F2CC60" }
+      "settings": { "foreground": "#8B6BFF" }
     }
   ]
 }

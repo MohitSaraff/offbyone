@@ -101,11 +101,26 @@ interface CatalogDao {
     @Query("SELECT * FROM roadmaps ORDER BY id ASC")
     fun observeRoadmaps(): Flow<List<RoadmapEntity>>
 
+    @Query("SELECT * FROM roadmaps WHERE id = :roadmapId LIMIT 1")
+    suspend fun getRoadmap(roadmapId: String): RoadmapEntity?
+
     @Query("SELECT * FROM roadmap_modules WHERE roadmapId = :roadmapId ORDER BY orderIndex ASC")
     fun observeModulesForRoadmap(roadmapId: String): Flow<List<RoadmapModuleEntity>>
 
     @Query("SELECT * FROM roadmap_modules WHERE roadmapId = :roadmapId AND moduleId = :moduleId LIMIT 1")
     suspend fun getRoadmapModule(roadmapId: String, moduleId: String): RoadmapModuleEntity?
+
+    @Query("SELECT * FROM roadmap_topic_sessions")
+    fun observeRoadmapTopicSessions(): Flow<List<RoadmapTopicSessionEntity>>
+
+    @Query("SELECT * FROM roadmap_topic_sessions WHERE roadmapId = :roadmapId AND moduleId = :moduleId LIMIT 1")
+    suspend fun getRoadmapTopicSession(roadmapId: String, moduleId: String): RoadmapTopicSessionEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRoadmapTopicSession(session: RoadmapTopicSessionEntity)
+
+    @Query("DELETE FROM roadmap_topic_sessions WHERE roadmapId = :roadmapId AND moduleId = :moduleId")
+    suspend fun deleteRoadmapTopicSession(roadmapId: String, moduleId: String)
 
     @Query("SELECT * FROM pattern_drills ORDER BY id ASC")
     fun observePatternDrills(): Flow<List<PatternSprintEntity>>
@@ -136,6 +151,26 @@ interface CatalogDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSummaries(items: List<ProblemSummaryEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSummariesIgnore(items: List<ProblemSummaryEntity>)
+
+    @Query(
+        """
+        SELECT * FROM problem_summaries
+        WHERE (:judgeOnly = 0 OR hasPythonJudge = 1)
+          AND (:pattern IS NULL OR pattern = :pattern)
+          AND difficulty IN (:difficulties)
+        ORDER BY RANDOM()
+        LIMIT :limit
+        """
+    )
+    suspend fun getRandomProblems(
+        difficulties: List<String>,
+        pattern: String?,
+        judgeOnly: Boolean,
+        limit: Int
+    ): List<ProblemSummaryEntity>
 
     @Query("DELETE FROM roadmaps")
     suspend fun deleteAllRoadmaps()

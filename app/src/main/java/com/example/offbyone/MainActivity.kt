@@ -1,10 +1,12 @@
 package com.example.offbyone
 
+import android.app.Activity
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.HorizontalDivider
@@ -16,11 +18,15 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
@@ -73,6 +79,23 @@ fun OffByOneAppRoot(
     themeMode: ThemeMode = ThemeMode.DARK,
     codeFontSizeSp: Int = 14
 ) {
+    val useDark = when (themeMode) {
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    }
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window
+            if (window != null) {
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !useDark
+                controller.isAppearanceLightNavigationBars = !useDark
+            }
+        }
+    }
+
     OffByOneTheme(
         themeMode = themeMode,
         codeFontSizeSp = codeFontSizeSp
@@ -87,9 +110,12 @@ fun OffByOneAppRoot(
             bottomBar = {
                 if (navigationState.isTopLevelCurrent) {
                     Column {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
                         NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                             contentColor = MaterialTheme.colorScheme.onSurface,
                             tonalElevation = 0.dp
                         ) {
@@ -110,7 +136,10 @@ fun OffByOneAppRoot(
                                     label = {
                                         Text(
                                             text = destination.label,
-                                            style = MaterialTheme.typography.labelMedium
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                            ),
+                                            maxLines = 1
                                         )
                                     },
                                     colors = NavigationBarItemDefaults.colors(
@@ -156,7 +185,8 @@ fun OffByOneAppRoot(
                         contentPadding = innerPadding,
                         onStartMock = { mode -> navigator.navigate(MockSessionRoute(mode = mode)) },
                         onOpenMockSession = { id -> navigator.navigate(MockSessionRoute(sessionId = id)) },
-                        onOpenProblem = { slug -> navigator.navigate(WorkspaceRoute(slug)) }
+                        onOpenProblem = { slug -> navigator.navigate(WorkspaceRoute(slug)) },
+                        onOpenPatternSprint = { navigator.navigate(PatternSprintRoute()) }
                     )
                 }
                 entry<WorkspaceRoute> { route ->

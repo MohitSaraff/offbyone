@@ -1,5 +1,6 @@
 package com.example.offbyone.feature.practice
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Code
@@ -37,9 +39,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -67,8 +69,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.offbyone.core.ui.components.AestheticCard
 import com.example.offbyone.core.ui.components.BentoActionTile
 import com.example.offbyone.core.ui.components.DifficultyBadge
+import com.example.offbyone.core.ui.components.MonochromePillChip
 import com.example.offbyone.core.ui.components.PracticeOnlyBadge
+import com.example.offbyone.core.ui.components.TactileButton
 import com.example.offbyone.core.ui.theme.LocalSemanticColors
+import com.example.offbyone.core.ui.theme.MonoTabularStyle
 import com.example.offbyone.domain.model.ProblemStatus
 import com.example.offbyone.domain.model.ProblemSummary
 import com.example.offbyone.domain.model.SyncState
@@ -114,6 +119,8 @@ fun PracticeScreen(
                 .fillMaxSize()
                 .padding(top = innerPadding.calculateTopPadding())
         ) {
+            val activeProblems = state.randomBatch?.problems ?: state.problems
+
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
@@ -122,13 +129,13 @@ fun PracticeScreen(
                     top = 8.dp,
                     bottom = contentPadding.calculateBottomPadding() + 20.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Quick-launch Bento Drill Cards
                 item(key = "drills_row") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         BentoActionTile(
                             title = "Pattern Sprint",
@@ -137,7 +144,8 @@ fun PracticeScreen(
                                 "${it.totalPatternDrills} $unit · 60s"
                             } ?: "60s recognition",
                             icon = Icons.Outlined.Bolt,
-                            tint = MaterialTheme.colorScheme.primary,
+                            accentColor = semantics.streakText,
+                            accentContainer = semantics.streakContainer,
                             onClick = onOpenPatternSprint,
                             modifier = Modifier.weight(1f)
                         )
@@ -148,7 +156,8 @@ fun PracticeScreen(
                                 "${it.totalParsonsDrills} $unit · Indent"
                             } ?: "Order & indent",
                             icon = Icons.Outlined.Extension,
-                            tint = semantics.accentGlow,
+                            accentColor = semantics.easyText,
+                            accentContainer = semantics.easyContainer,
                             onClick = onOpenParsons,
                             modifier = Modifier.weight(1f)
                         )
@@ -159,7 +168,10 @@ fun PracticeScreen(
                 item(key = "search_bar") {
                     OutlinedTextField(
                         value = state.filter.query,
-                        onValueChange = viewModel::onQueryChanged,
+                        onValueChange = {
+                            viewModel.clearRandomBatch()
+                            viewModel.onQueryChanged(it)
+                        },
                         placeholder = { Text("Search title, pattern, or topic…") },
                         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                         trailingIcon = {
@@ -170,16 +182,18 @@ fun PracticeScreen(
                             }
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
 
-                // Filter Chips
+                // Gamified Pill Filter Chips
                 item(key = "filter_chips") {
                     Row(
                         modifier = Modifier
@@ -188,46 +202,60 @@ fun PracticeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        FilterChip(
-                            selected = state.filter.judgeOnly,
-                            onClick = viewModel::toggleJudgeOnly,
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Outlined.Code,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
+                        MonochromePillChip(
+                            selected = state.randomBatch != null,
+                            label = if (state.isRandomLoading) "Shuffling…" else "Random 10",
+                            leadingIcon = Icons.Outlined.Casino,
+                            onClick = {
+                                if (state.randomBatch != null) {
+                                    viewModel.clearRandomBatch()
+                                } else {
+                                    viewModel.drawRandomBatch(10)
+                                }
+                            }
+                        )
+
+                        MonochromePillChip(
+                            selected = state.filter.judgeOnly && state.randomBatch == null,
+                            label = buildString {
+                                append("Judge")
+                                state.manifest?.totalVerifiedPythonJudges?.let { append(" ($it)") }
                             },
-                            label = {
-                                val countLabel = state.manifest?.totalVerifiedPythonJudges?.let { " ($it)" } ?: ""
-                                Text("Judge available$countLabel")
+                            leadingIcon = Icons.Outlined.Code,
+                            onClick = {
+                                viewModel.clearRandomBatch()
+                                viewModel.toggleJudgeOnly()
                             }
                         )
 
                         listOf("Easy", "Medium", "Hard").forEach { diff ->
-                            FilterChip(
+                            MonochromePillChip(
                                 selected = state.filter.difficulty == diff,
-                                onClick = { viewModel.setDifficulty(diff) },
-                                label = { Text(diff) }
+                                label = diff,
+                                onClick = {
+                                    viewModel.setDifficulty(diff)
+                                    if (state.randomBatch != null) {
+                                        viewModel.drawRandomBatch(10)
+                                    }
+                                }
                             )
                         }
 
-                        FilterChip(
+                        MonochromePillChip(
                             selected = state.filter.bookmarkedOnly,
-                            onClick = viewModel::toggleBookmarkedOnly,
-                            label = { Text("Bookmarked") }
+                            label = "Bookmarked",
+                            onClick = {
+                                viewModel.clearRandomBatch()
+                                viewModel.toggleBookmarkedOnly()
+                            }
                         )
 
                         Box {
-                            FilterChip(
+                            MonochromePillChip(
                                 selected = state.filter.statusFilter != null,
-                                onClick = { statusMenuExpanded = true },
-                                label = {
-                                    Text(
-                                        state.filter.statusFilter?.replaceFirstChar { it.uppercase() }
-                                            ?: "Status"
-                                    )
-                                }
+                                label = state.filter.statusFilter?.replaceFirstChar { it.uppercase() }
+                                    ?: "Status",
+                                onClick = { statusMenuExpanded = true }
                             )
                             DropdownMenu(
                                 expanded = statusMenuExpanded,
@@ -242,6 +270,7 @@ fun PracticeScreen(
                                     DropdownMenuItem(
                                         text = { Text(label) },
                                         onClick = {
+                                            viewModel.clearRandomBatch()
                                             viewModel.setStatusFilter(value)
                                             statusMenuExpanded = false
                                         }
@@ -251,17 +280,11 @@ fun PracticeScreen(
                         }
 
                         Box {
-                            FilterChip(
+                            MonochromePillChip(
                                 selected = state.filter.pattern != null,
-                                onClick = { patternMenuExpanded = true },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Outlined.FilterList,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                label = { Text(state.filter.pattern ?: "Pattern") }
+                                label = state.filter.pattern ?: "Pattern",
+                                leadingIcon = Icons.Outlined.FilterList,
+                                onClick = { patternMenuExpanded = true }
                             )
                             DropdownMenu(
                                 expanded = patternMenuExpanded,
@@ -272,6 +295,9 @@ fun PracticeScreen(
                                     onClick = {
                                         viewModel.setPattern(null)
                                         patternMenuExpanded = false
+                                        if (state.randomBatch != null) {
+                                            viewModel.drawRandomBatch(10)
+                                        }
                                     }
                                 )
                                 state.availablePatterns.forEach { pat ->
@@ -280,47 +306,116 @@ fun PracticeScreen(
                                         onClick = {
                                             viewModel.setPattern(pat)
                                             patternMenuExpanded = false
+                                            if (state.randomBatch != null) {
+                                                viewModel.drawRandomBatch(10)
+                                            }
                                         }
                                     )
                                 }
                             }
                         }
 
-                        if (state.filter.hasExtraFilters) {
-                            TextButton(onClick = viewModel::clearFilters) {
-                                Text("Reset")
+                        if (state.filter.hasExtraFilters || state.randomBatch != null) {
+                            TextButton(
+                                onClick = {
+                                    viewModel.clearRandomBatch()
+                                    viewModel.clearFilters()
+                                }
+                            ) {
+                                Text("Reset", color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                }
+
+                if (state.isRandomLoading) {
+                    item(key = "random_loading") {
+                        LinearProgressIndicator(
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.outlineVariant,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                // Random Batch Summary Banner
+                state.randomBatch?.let { batch ->
+                    item(key = "random_banner") {
+                        AestheticCard(borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = if (batch.isOfflineFallback) {
+                                            "Offline Random Set · ${batch.problems.size} picked"
+                                        } else {
+                                            "Random Set · ${batch.problems.size} of ${batch.totalAvailable}"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = if (state.filter.difficulty == null) {
+                                            "Track: ${state.selectedAudience}"
+                                        } else {
+                                            "Difficulty: ${state.filter.difficulty}"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    TextButton(onClick = { viewModel.drawRandomBatch(10) }) {
+                                        Text("Shuffle", color = MaterialTheme.colorScheme.primary)
+                                    }
+                                    TextButton(onClick = viewModel::clearRandomBatch) {
+                                        Text("Exit", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
                             }
                         }
                     }
                 }
 
                 // Count + Judge mode info bar
-                item(key = "count_bar") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val totalCatalog = state.manifest?.totalProblems ?: state.problems.size
-                        Text(
-                            text = if (state.filter.judgeOnly) {
-                                "${state.problems.size} judged problems (of $totalCatalog total)"
-                            } else {
-                                "${state.problems.size} problems shown (of $totalCatalog total)"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (state.filter.judgeOnly) {
-                            TextButton(onClick = { viewModel.setJudgeOnly(false) }) {
-                                Text("Show all")
+                if (state.randomBatch == null) {
+                    item(key = "count_bar") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val totalCatalog = state.manifest?.totalProblems ?: state.problems.size
+                            Text(
+                                text = if (state.filter.judgeOnly) {
+                                    "${state.problems.size} judged · $totalCatalog total"
+                                } else {
+                                    "${state.problems.size} of $totalCatalog problems"
+                                },
+                                style = MonoTabularStyle.copy(
+                                    fontSize = MaterialTheme.typography.bodySmall.fontSize
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (state.filter.judgeOnly) {
+                                TextButton(onClick = { viewModel.setJudgeOnly(false) }) {
+                                    Text("Show all", color = MaterialTheme.colorScheme.primary)
+                                }
                             }
                         }
                     }
                 }
 
                 when {
-                    state.manifest == null && state.problems.isEmpty() && state.syncState is SyncState.Syncing -> {
+                    state.manifest == null && activeProblems.isEmpty() && state.syncState is SyncState.Syncing -> {
                         item(key = "loading") {
                             Box(
                                 modifier = Modifier
@@ -332,7 +427,10 @@ fun PracticeScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    CircularProgressIndicator()
+                                    CircularProgressIndicator(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        trackColor = MaterialTheme.colorScheme.outlineVariant
+                                    )
                                     Text(
                                         text = "Downloading offline catalog…",
                                         style = MaterialTheme.typography.bodyMedium,
@@ -343,14 +441,14 @@ fun PracticeScreen(
                         }
                     }
 
-                    state.manifest == null && state.problems.isEmpty() -> {
+                    state.manifest == null && activeProblems.isEmpty() -> {
                         item(key = "offline_empty") {
                             val errMsg = (state.syncState as? SyncState.Error)?.message
                             AestheticCard {
                                 Column(
                                     modifier = Modifier.padding(20.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     Text(
                                         text = if (errMsg != null) "Catalog unavailable offline" else "No problems synced",
@@ -361,26 +459,22 @@ fun PracticeScreen(
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Button(
-                                        onClick = viewModel::refreshCatalog,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.heightIn(min = 48.dp)
-                                    ) {
+                                    TactileButton(onClick = viewModel::refreshCatalog) {
                                         Icon(Icons.Outlined.Refresh, contentDescription = null)
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Sync Catalog")
+                                        Text("Sync Catalog", style = MaterialTheme.typography.labelLarge)
                                     }
                                 }
                             }
                         }
                     }
 
-                    state.problems.isEmpty() -> {
+                    activeProblems.isEmpty() -> {
                         item(key = "empty_filter") {
                             AestheticCard {
                                 Column(
                                     modifier = Modifier.padding(20.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     Text(
                                         text = "No matching problems",
@@ -399,15 +493,19 @@ fun PracticeScreen(
                                         if (state.filter.judgeOnly) {
                                             Button(
                                                 onClick = { viewModel.setJudgeOnly(false) },
-                                                shape = RoundedCornerShape(12.dp),
+                                                shape = RoundedCornerShape(16.dp),
                                                 modifier = Modifier.heightIn(min = 48.dp)
                                             ) {
-                                                Text("Show All Problems")
+                                                Text("Show All")
                                             }
                                         }
                                         OutlinedButton(
-                                            onClick = viewModel::clearFilters,
-                                            shape = RoundedCornerShape(12.dp),
+                                            onClick = {
+                                                viewModel.clearRandomBatch()
+                                                viewModel.clearFilters()
+                                            },
+                                            shape = RoundedCornerShape(16.dp),
+                                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
                                             modifier = Modifier.heightIn(min = 48.dp)
                                         ) {
                                             Text("Reset Filters")
@@ -420,7 +518,7 @@ fun PracticeScreen(
 
                     else -> {
                         items(
-                            items = state.problems,
+                            items = activeProblems,
                             key = { it.slug }
                         ) { problem ->
                             ProblemListCard(
@@ -450,10 +548,17 @@ private fun ProblemListCard(
     val status = progress?.status ?: ProblemStatus.UNSEEN
     val isBookmarked = progress?.isBookmarked == true
 
-    AestheticCard(onClick = onOpen) {
+    AestheticCard(
+        onClick = onOpen,
+        borderColor = if (status == ProblemStatus.SOLVED) {
+            semantics.easyDot.copy(alpha = 0.35f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        }
+    ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -469,15 +574,15 @@ private fun ProblemListCard(
                         ProblemStatus.SOLVED -> Icon(
                             Icons.Outlined.CheckCircle,
                             contentDescription = "Solved",
-                            tint = semantics.ac,
-                            modifier = Modifier.size(18.dp)
+                            tint = semantics.easyText,
+                            modifier = Modifier.size(19.dp)
                         )
 
                         ProblemStatus.ATTEMPTED -> Icon(
                             Icons.Outlined.RadioButtonChecked,
                             contentDescription = "Attempted",
-                            tint = semantics.tle,
-                            modifier = Modifier.size(18.dp)
+                            tint = semantics.mediumText,
+                            modifier = Modifier.size(19.dp)
                         )
 
                         ProblemStatus.UNSEEN -> Unit
@@ -499,7 +604,7 @@ private fun ProblemListCard(
                     Icon(
                         imageVector = if (isBookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
                         contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark problem",
-                        tint = if (isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (isBookmarked) semantics.streakAccent else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -511,14 +616,15 @@ private fun ProblemListCard(
                 DifficultyBadge(difficulty = problem.difficulty)
                 if (problem.hasPythonJudge) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                     ) {
                         Text(
                             text = "Python Judge",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
                 } else {
@@ -526,21 +632,24 @@ private fun ProblemListCard(
                 }
                 if (problem.pattern.isNotBlank()) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Text(
                             text = problem.pattern,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
                 }
                 problem.acceptanceRate?.let { rate ->
                     Text(
-                        text = String.format(Locale.US, "%.1f%% acc", rate),
-                        style = MaterialTheme.typography.labelMedium,
+                        text = String.format(Locale.US, "%.1f%%", rate),
+                        style = MonoTabularStyle.copy(
+                            fontSize = MaterialTheme.typography.labelMedium.fontSize
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.CenterVertically)
                     )

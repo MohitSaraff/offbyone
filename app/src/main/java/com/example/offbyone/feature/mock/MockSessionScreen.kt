@@ -1,6 +1,7 @@
 package com.example.offbyone.feature.mock
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,17 +16,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.RadioButtonChecked
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -41,6 +43,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,7 +52,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.offbyone.core.ui.components.AestheticCard
 import com.example.offbyone.core.ui.components.DifficultyBadge
-import com.example.offbyone.core.ui.components.HeroAccentCard
+import com.example.offbyone.core.ui.components.GamifiedHeroBannerCard
+import com.example.offbyone.core.ui.components.TactileButton
 import com.example.offbyone.core.ui.theme.LocalSemanticColors
 import com.example.offbyone.core.ui.theme.MonoTabularStyle
 import com.example.offbyone.domain.model.ProblemStatus
@@ -80,7 +85,9 @@ fun MockSessionScreen(
                     Column {
                         Text(
                             text = state.session?.title ?: "Timed Mock",
-                            style = MaterialTheme.typography.titleLarge
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         if (state.session != null && state.session?.completedAt == null) {
                             Text(
@@ -106,28 +113,34 @@ fun MockSessionScreen(
                         val secs = state.remainingSeconds % 60
                         val urgent = state.remainingSeconds < 300
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(999.dp),
                             color = if (urgent) {
-                                semantics.wa.copy(alpha = 0.16f)
+                                semantics.waContainer
                             } else {
-                                MaterialTheme.colorScheme.primaryContainer
+                                MaterialTheme.colorScheme.surfaceContainerHigh
                             },
                             border = BorderStroke(
-                                1.dp,
-                                if (urgent) semantics.wa.copy(alpha = 0.45f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                                width = 1.5.dp,
+                                color = if (urgent) {
+                                    semantics.wa.copy(alpha = 0.5f)
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                }
                             ),
+                            tonalElevation = 0.dp,
+                            shadowElevation = 0.dp,
                             modifier = Modifier.padding(end = 12.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Timer,
                                     contentDescription = "Remaining mock time",
-                                    modifier = Modifier.size(16.dp),
-                                    tint = if (urgent) semantics.wa else MaterialTheme.colorScheme.onPrimaryContainer
+                                    modifier = Modifier.size(15.dp),
+                                    tint = if (urgent) semantics.wa else MaterialTheme.colorScheme.primary
                                 )
                                 Text(
                                     text = String.format(Locale.US, "%02d:%02d", mins, secs),
@@ -135,7 +148,7 @@ fun MockSessionScreen(
                                         fontSize = MaterialTheme.typography.labelLarge.fontSize,
                                         fontWeight = FontWeight.Bold
                                     ),
-                                    color = if (urgent) semantics.wa else MaterialTheme.colorScheme.onPrimaryContainer
+                                    color = if (urgent) semantics.wa else MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
@@ -155,7 +168,10 @@ fun MockSessionScreen(
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.outlineVariant
+                    )
                 }
             }
 
@@ -167,21 +183,27 @@ fun MockSessionScreen(
                         .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = state.emptyError.orEmpty(),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        OutlinedButton(
-                            onClick = onBack,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.heightIn(min = 48.dp)
+                    AestheticCard {
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("Back")
+                            Text(
+                                text = state.emptyError.orEmpty(),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedButton(
+                                onClick = onBack,
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                            ) {
+                                Text("Back")
+                            }
                         }
                     }
                 }
@@ -196,7 +218,7 @@ fun MockSessionScreen(
                         .verticalScroll(rememberScrollState())
                         .navigationBarsPadding()
                         .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     AestheticCard {
                         Column(
@@ -214,7 +236,8 @@ fun MockSessionScreen(
                             )
                             Text(
                                 text = "Included problems (${offer.candidateProblems.size}):",
-                                style = MaterialTheme.typography.labelLarge
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
                             )
                             offer.candidateProblems.forEach { p ->
                                 Row(
@@ -237,21 +260,22 @@ fun MockSessionScreen(
                     ) {
                         OutlinedButton(
                             onClick = onBack,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = 49.dp)
                         ) {
                             Text("Cancel")
                         }
-                        Button(
+                        TactileButton(
                             onClick = viewModel::startOfferedShortSet,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Text("Start Shorter Mock")
+                            Text(
+                                text = "Start Shorter Mock",
+                                style = MaterialTheme.typography.labelLarge
+                            )
                         }
                     }
                 }
@@ -276,42 +300,82 @@ fun MockSessionScreen(
                         .verticalScroll(rememberScrollState())
                         .navigationBarsPadding()
                         .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     if (isCompleted) {
-                        HeroAccentCard {
-                            Column(
-                                modifier = Modifier.padding(18.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                        GamifiedHeroBannerCard {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "MOCK SCORECARD",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = "$solvedCount / ${state.problems.size} problems solved",
-                                    style = MaterialTheme.typography.headlineMedium
-                                )
-                                Text(
-                                    text = "Time elapsed: ${state.elapsedMinutes} min of ${session.durationMinutes} min",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "MOCK SCORECARD",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = Color.White.copy(alpha = 0.85f)
+                                    )
+                                    Text(
+                                        text = "$solvedCount / ${state.problems.size} solved",
+                                        style = MonoTabularStyle.copy(
+                                            fontSize = MaterialTheme.typography.headlineMedium.fontSize,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = "Time elapsed: ${state.elapsedMinutes} min of ${session.durationMinutes} min",
+                                        style = MonoTabularStyle.copy(
+                                            fontSize = MaterialTheme.typography.bodyMedium.fontSize
+                                        ),
+                                        color = Color.White.copy(alpha = 0.88f)
+                                    )
+                                }
+                                Surface(
+                                    modifier = Modifier.size(48.dp),
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.18f),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.30f))
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.EmojiEvents,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(26.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     } else {
-                        AestheticCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                        AestheticCard {
                             Row(
-                                modifier = Modifier.padding(14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Lock,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Surface(
+                                    modifier = Modifier.size(36.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Lock,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
                                 Text(
                                     text = "Interview conditions active: Hints and Editorial are locked in Workspace until you finish.",
                                     style = MaterialTheme.typography.bodySmall,
@@ -324,18 +388,13 @@ fun MockSessionScreen(
                     state.problems.forEachIndexed { idx, item ->
                         val status = item.progress?.status ?: ProblemStatus.UNSEEN
                         AestheticCard(
-                            onClick = { onOpenProblem(item.slug, session.id) },
-                            borderColor = if (status == ProblemStatus.SOLVED) {
-                                semantics.ac.copy(alpha = 0.5f)
-                            } else {
-                                MaterialTheme.colorScheme.outlineVariant
-                            }
+                            onClick = { onOpenProblem(item.slug, session.id) }
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 70.dp)
-                                    .padding(14.dp),
+                                    .heightIn(min = 74.dp)
+                                    .padding(16.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -345,26 +404,52 @@ fun MockSessionScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     when (status) {
-                                        ProblemStatus.SOLVED -> Icon(
-                                            Icons.Outlined.CheckCircle,
-                                            contentDescription = "Solved",
-                                            tint = semantics.ac
-                                        )
+                                        ProblemStatus.SOLVED -> Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(CircleShape)
+                                                .background(semantics.acContainer),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.CheckCircle,
+                                                contentDescription = "Solved",
+                                                tint = semantics.mintSuccess,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
 
-                                        ProblemStatus.ATTEMPTED -> Icon(
-                                            Icons.Outlined.RadioButtonChecked,
-                                            contentDescription = "Attempted",
-                                            tint = semantics.tle
-                                        )
+                                        ProblemStatus.ATTEMPTED -> Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(CircleShape)
+                                                .background(semantics.streakContainer),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.RadioButtonChecked,
+                                                contentDescription = "Attempted",
+                                                tint = semantics.streakAccent,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
 
-                                        ProblemStatus.UNSEEN -> Text(
-                                            text = "#${idx + 1}",
-                                            style = MonoTabularStyle.copy(
-                                                fontSize = MaterialTheme.typography.titleMedium.fontSize,
-                                                fontWeight = FontWeight.Bold
-                                            ),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        ProblemStatus.UNSEEN -> Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "${idx + 1}",
+                                                style = MonoTabularStyle.copy(
+                                                    fontSize = MaterialTheme.typography.titleSmall.fontSize,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     }
 
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -398,21 +483,22 @@ fun MockSessionScreen(
                     }
 
                     if (!isCompleted) {
-                        Button(
+                        TactileButton(
                             onClick = viewModel::finishMockNow,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(Icons.Outlined.Flag, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Finish Mock & View Scorecard")
+                            Text(
+                                text = "Finish Mock & View Scorecard",
+                                style = MaterialTheme.typography.labelLarge
+                            )
                         }
                     } else {
                         OutlinedButton(
                             onClick = onBack,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)

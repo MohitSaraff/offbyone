@@ -10,6 +10,7 @@ import androidx.room.RoomDatabase
         ProblemDetailEntity::class,
         RoadmapEntity::class,
         RoadmapModuleEntity::class,
+        RoadmapTopicSessionEntity::class,
         PatternSprintEntity::class,
         ParsonsEntity::class,
         DailyChallengeEntity::class,
@@ -19,7 +20,7 @@ import androidx.room.RoomDatabase
         AttemptLogEntity::class,
         MockSessionEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {

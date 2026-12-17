@@ -52,6 +52,15 @@ data class ProblemSummaryDto(
 )
 
 @Serializable
+data class RandomProblemsResponseDto(
+    val totalAvailable: Int = 0,
+    val returned: Int = 0,
+    val problems: List<ProblemSummaryDto> = emptyList(),
+    val hasMore: Boolean? = null,
+    val nextOffset: Int? = null
+)
+
+@Serializable
 data class RoadmapDto(
     val id: String = "",
     val title: String = "",
@@ -68,7 +77,10 @@ data class RoadmapModuleDto(
     val order: Int = 0,
     val conceptCardMd: String = "",
     val keyTemplatesMd: String = "",
-    val problemSlugs: List<String> = emptyList()
+    val problemSlugs: List<String> = emptyList(),
+    val batchSize: Int? = null,
+    val totalProblemCount: Int? = null,
+    val hasMoreProblems: Boolean? = null
 )
 
 @Serializable

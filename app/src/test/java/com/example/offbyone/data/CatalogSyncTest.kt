@@ -9,6 +9,7 @@ import com.example.offbyone.core.database.ProblemDetailEntity
 import com.example.offbyone.core.database.ProblemSummaryEntity
 import com.example.offbyone.core.database.RoadmapEntity
 import com.example.offbyone.core.database.RoadmapModuleEntity
+import com.example.offbyone.core.database.RoadmapTopicSessionEntity
 import com.example.offbyone.core.network.DsaApiService
 import com.example.offbyone.core.network.IndexStreamParser
 import com.example.offbyone.core.network.NetworkModule
@@ -171,6 +172,60 @@ class CatalogSyncTest {
         assertEquals(fallbackA.problemSlug, fallbackB?.problemSlug)
         assertFalse(repository.observeProblems("", true, null, null, false, null).first().isEmpty())
     }
+
+    @Test
+    fun `getRandomProblems queries api with params and falls back offline on 500`() = runTest {
+        var lastRequestPath = ""
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                lastRequestPath = request.path.orEmpty()
+                return when {
+                    lastRequestPath.startsWith("/random") -> MockResponse().setBody(readFixture("random.json"))
+                    lastRequestPath == "/data/manifest.json" -> MockResponse().setBody(readFixture("manifest.json"))
+                    lastRequestPath == "/data/index.json" -> MockResponse().setBody(readFixture("index.json"))
+                    lastRequestPath == "/data/roadmaps.json" -> MockResponse().setBody(readFixture("roadmaps.json"))
+                    lastRequestPath == "/data/drills/pattern-sprint.json" -> MockResponse().setBody(readFixture("pattern-sprint.json"))
+                    lastRequestPath == "/data/drills/parsons.json" -> MockResponse().setBody(readFixture("parsons.json"))
+                    lastRequestPath == "/daily" -> MockResponse().setBody(readFixture("daily.json"))
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+        }
+
+        val online = repository.getRandomProblems(
+            count = 5,
+            audience = "student",
+            pattern = "Hashing",
+            difficulty = "Easy"
+        )
+        assertTrue(online.isSuccess)
+        val batch = online.getOrThrow()
+        assertFalse(batch.isOfflineFallback)
+        assertEquals(3031, batch.totalAvailable)
+        assertEquals(2, batch.problems.size)
+        assertTrue(lastRequestPath.contains("count=5"))
+        assertTrue(lastRequestPath.contains("audience=student"))
+        assertTrue(lastRequestPath.contains("pattern=Hashing"))
+        assertTrue(lastRequestPath.contains("difficulty=Easy"))
+
+        // Sync catalog, then simulate HTTP 500 on /random -> Room fallback returns matching audience problems
+        assertTrue(repository.syncIfNeeded().isSuccess)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                MockResponse().setResponseCode(500)
+        }
+
+        val fallback = repository.getRandomProblems(
+            count = 4,
+            audience = "student",
+            judgeOnlyFallback = true
+        )
+        assertTrue(fallback.isSuccess)
+        val fbBatch = fallback.getOrThrow()
+        assertTrue(fbBatch.isOfflineFallback)
+        assertTrue(fbBatch.problems.isNotEmpty())
+        assertTrue(fbBatch.problems.all { it.difficulty in listOf("Easy", "Medium") && it.hasPythonJudge })
+    }
 }
 
 private class FakeCatalogDao : CatalogDao {
@@ -179,6 +234,7 @@ private class FakeCatalogDao : CatalogDao {
     private val details = MutableStateFlow<Map<String, ProblemDetailEntity>>(emptyMap())
     private val roadmaps = MutableStateFlow<List<RoadmapEntity>>(emptyList())
     private val modules = MutableStateFlow<List<RoadmapModuleEntity>>(emptyList())
+    private val topicSessions = MutableStateFlow<Map<Pair<String, String>, RoadmapTopicSessionEntity>>(emptyMap())
     private val patternDrills = MutableStateFlow<List<PatternSprintEntity>>(emptyList())
     private val parsonsDrills = MutableStateFlow<List<ParsonsEntity>>(emptyList())
     private val dailies = MutableStateFlow<Map<String, DailyChallengeEntity>>(emptyMap())
@@ -247,11 +303,30 @@ private class FakeCatalogDao : CatalogDao {
     }
 
     override fun observeRoadmaps(): Flow<List<RoadmapEntity>> = roadmaps
+    override suspend fun getRoadmap(roadmapId: String): RoadmapEntity? =
+        roadmaps.value.firstOrNull { it.id == roadmapId }
+
     override fun observeModulesForRoadmap(roadmapId: String): Flow<List<RoadmapModuleEntity>> =
         modules.map { list -> list.filter { it.roadmapId == roadmapId } }
 
     override suspend fun getRoadmapModule(roadmapId: String, moduleId: String): RoadmapModuleEntity? =
         modules.value.firstOrNull { it.roadmapId == roadmapId && it.moduleId == moduleId }
+
+    override fun observeRoadmapTopicSessions(): Flow<List<RoadmapTopicSessionEntity>> =
+        topicSessions.map { it.values.toList() }
+
+    override suspend fun getRoadmapTopicSession(
+        roadmapId: String,
+        moduleId: String
+    ): RoadmapTopicSessionEntity? = topicSessions.value[roadmapId to moduleId]
+
+    override suspend fun upsertRoadmapTopicSession(session: RoadmapTopicSessionEntity) {
+        topicSessions.value = topicSessions.value + ((session.roadmapId to session.moduleId) to session)
+    }
+
+    override suspend fun deleteRoadmapTopicSession(roadmapId: String, moduleId: String) {
+        topicSessions.value = topicSessions.value - (roadmapId to moduleId)
+    }
 
     override fun observePatternDrills(): Flow<List<PatternSprintEntity>> = patternDrills
     override suspend fun getPatternDrill(id: String): PatternSprintEntity? =
@@ -280,6 +355,24 @@ private class FakeCatalogDao : CatalogDao {
     override suspend fun insertSummaries(items: List<ProblemSummaryEntity>) {
         summaries.value = summaries.value + items
     }
+
+    override suspend fun insertSummariesIgnore(items: List<ProblemSummaryEntity>) {
+        val existing = summaries.value.map { it.slug }.toSet()
+        summaries.value = summaries.value + items.filter { it.slug !in existing }
+    }
+
+    override suspend fun getRandomProblems(
+        difficulties: List<String>,
+        pattern: String?,
+        judgeOnly: Boolean,
+        limit: Int
+    ): List<ProblemSummaryEntity> = summaries.value
+        .filter {
+            (!judgeOnly || it.hasPythonJudge) &&
+                (pattern == null || it.pattern == pattern) &&
+                it.difficulty in difficulties
+        }
+        .take(limit)
 
     override suspend fun deleteAllRoadmaps() {
         roadmaps.value = emptyList()

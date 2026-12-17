@@ -5,7 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,11 +15,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,16 +34,11 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.outlined.Today
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -65,9 +61,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.offbyone.core.ui.components.AestheticCard
 import com.example.offbyone.core.ui.components.BentoActionTile
 import com.example.offbyone.core.ui.components.DifficultyBadge
-import com.example.offbyone.core.ui.components.HeroAccentCard
+import com.example.offbyone.core.ui.components.GamifiedHeroBannerCard
 import com.example.offbyone.core.ui.components.SectionHeaderRow
 import com.example.offbyone.core.ui.components.StatusDotPill
+import com.example.offbyone.core.ui.components.TactileButton
 import com.example.offbyone.core.ui.theme.LocalSemanticColors
 import com.example.offbyone.core.ui.theme.MonoTabularStyle
 import com.example.offbyone.domain.model.DailyChallenge
@@ -105,7 +102,9 @@ fun HomeScreen(
                         state.manifest?.let { m ->
                             Text(
                                 text = "${m.totalProblems} problems · ${m.totalVerifiedPythonJudges} judged",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MonoTabularStyle.copy(
+                                    fontSize = MaterialTheme.typography.labelSmall.fontSize
+                                ),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -114,17 +113,16 @@ fun HomeScreen(
                     }
                 },
                 actions = {
-                    SingleChoiceSegmentedButtonRow(
-                        modifier = Modifier.padding(end = 12.dp)
+                    Row(
+                        modifier = Modifier.padding(end = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        listOf("student" to "Student", "professional" to "Pro").forEachIndexed { idx, (value, label) ->
-                            SegmentedButton(
-                                selected = state.selectedAudience == value,
-                                onClick = { viewModel.setAudience(value) },
-                                shape = SegmentedButtonDefaults.itemShape(index = idx, count = 2),
-                                label = { Text(label, style = MaterialTheme.typography.labelMedium) }
-                            )
-                        }
+                        StreakFlameBadge(streakDays = state.streakDays)
+                        CompactAudienceToggle(
+                            selectedAudience = state.selectedAudience,
+                            onSelect = viewModel::setAudience
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -151,7 +149,10 @@ fun HomeScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            CircularProgressIndicator()
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.outlineVariant
+                            )
                             Text(
                                 text = (state.syncState as? SyncState.Syncing)?.message ?: "Syncing catalog…",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -170,7 +171,7 @@ fun HomeScreen(
                     ) {
                         AestheticCard {
                             Column(
-                                modifier = Modifier.padding(22.dp),
+                                modifier = Modifier.padding(20.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
@@ -178,24 +179,21 @@ fun HomeScreen(
                                     imageVector = Icons.Outlined.CloudOff,
                                     contentDescription = "Offline",
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(38.dp)
+                                    modifier = Modifier.size(36.dp)
                                 )
                                 Text(
                                     text = "First Sync Needed",
                                     style = MaterialTheme.typography.titleLarge
                                 )
                                 Text(
-                                    text = "Connect to the internet once to download the offline DSA catalog (${syncErr.message}).",
+                                    text = "Connect once to download the offline DSA catalog (${syncErr.message}).",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Button(
-                                    onClick = viewModel::refreshCatalog,
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                ) {
+                                TactileButton(onClick = viewModel::refreshCatalog) {
                                     Icon(Icons.Outlined.Refresh, contentDescription = null)
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Retry Sync")
+                                    Text("Retry Sync", style = MaterialTheme.typography.labelLarge)
                                 }
                             }
                         }
@@ -215,30 +213,37 @@ fun HomeScreen(
                     ) {
                         if (syncErr != null) {
                             item(key = "offline_banner") {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
+                                AestheticCard {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 8.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         StatusDotPill(
                                             label = "Offline · cached catalog",
-                                            dotColor = semantics.tle
+                                            dotColor = semantics.streakAccent
                                         )
                                         TextButton(onClick = viewModel::refreshCatalog) {
-                                            Text("Retry")
+                                            Text("Retry", color = MaterialTheme.colorScheme.primary)
                                         }
                                     }
                                 }
                             }
                         }
 
-                        // Streak + Daily Goal Ring Card
+                        // Hero Daily Challenge Banner
+                        state.dailyChallenge?.let { daily ->
+                            item(key = "daily_challenge") {
+                                DailyChallengeHeroCard(
+                                    daily = daily,
+                                    onClick = { onOpenProblem(daily.problemSlug) }
+                                )
+                            }
+                        }
+
+                        // Daily Goal Ring & Progress Card
                         item(key = "streak_goal") {
                             StreakAndGoalCard(
                                 streakDays = state.streakDays,
@@ -249,26 +254,16 @@ fun HomeScreen(
                             )
                         }
 
-                        // Hero Daily Challenge Card
-                        state.dailyChallenge?.let { daily ->
-                            item(key = "daily_challenge") {
-                                DailyChallengeCard(
-                                    daily = daily,
-                                    onClick = { onOpenProblem(daily.problemSlug) }
-                                )
-                            }
-                        }
-
-                        // Quick Study Launch Bento Grid
+                        // Quick Study Launch Grid
                         item(key = "quick_launch") {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 SectionHeaderRow(
-                                    title = "Quick Study",
-                                    trailing = "On-device"
+                                    title = "Quick Launch",
+                                    trailing = "Offline ready"
                                 )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     BentoActionTile(
                                         title = "Pattern Sprint",
@@ -277,32 +272,35 @@ fun HomeScreen(
                                             "${it.totalPatternDrills} $unit · 60s"
                                         } ?: "60s blitz",
                                         icon = Icons.Outlined.Bolt,
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        accentColor = semantics.streakText,
+                                        accentContainer = semantics.streakContainer,
                                         onClick = onOpenPatternSprint,
                                         modifier = Modifier.weight(1f)
                                     )
                                     BentoActionTile(
-                                        title = "Parsons Puzzle",
-                                        subtitle = state.manifest?.let {
-                                            val unit = if (it.totalParsonsDrills == 1) "drill" else "drills"
-                                            "${it.totalParsonsDrills} $unit · Indent"
-                                        } ?: "Order code",
-                                        icon = Icons.Outlined.Extension,
-                                        tint = semantics.accentGlow,
-                                        onClick = onOpenParsons,
+                                        title = "Timed Mock",
+                                        subtitle = "2 Med · 45 min",
+                                        icon = Icons.Outlined.Timer,
+                                        accentColor = MaterialTheme.colorScheme.primary,
+                                        accentContainer = MaterialTheme.colorScheme.primaryContainer,
+                                        onClick = onStartMock,
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     BentoActionTile(
-                                        title = "Timed Mock",
-                                        subtitle = "2 Med · 45 min",
-                                        icon = Icons.Outlined.Timer,
-                                        tint = semantics.mediumText,
-                                        onClick = onStartMock,
+                                        title = "Parsons Puzzle",
+                                        subtitle = state.manifest?.let {
+                                            val unit = if (it.totalParsonsDrills == 1) "drill" else "drills"
+                                            "${it.totalParsonsDrills} $unit · Order"
+                                        } ?: "Order code",
+                                        icon = Icons.Outlined.Extension,
+                                        accentColor = semantics.easyText,
+                                        accentContainer = semantics.easyContainer,
+                                        onClick = onOpenParsons,
                                         modifier = Modifier.weight(1f)
                                     )
                                     BentoActionTile(
@@ -313,7 +311,8 @@ fun HomeScreen(
                                             "Sync needed"
                                         },
                                         icon = Icons.Outlined.Casino,
-                                        tint = semantics.ac,
+                                        accentColor = semantics.mediumText,
+                                        accentContainer = semantics.mediumContainer,
                                         onClick = {
                                             viewModel.pickRandomJudgedSlug()?.let(onOpenProblem)
                                         },
@@ -341,7 +340,7 @@ fun HomeScreen(
                                             verticalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             Text(
-                                                text = "CONTINUE LAST PROBLEM",
+                                                text = "CONTINUE LAST",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
@@ -373,29 +372,32 @@ fun HomeScreen(
                                             }
                                         }
                                         Spacer(Modifier.width(12.dp))
-                                        Box(
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.primaryContainer),
-                                            contentAlignment = Alignment.Center
+                                        Surface(
+                                            modifier = Modifier.size(44.dp),
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                                            tonalElevation = 0.dp,
+                                            shadowElevation = 0.dp
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.PlayArrow,
-                                                contentDescription = "Resume problem",
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                            )
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.PlayArrow,
+                                                    contentDescription = "Resume problem",
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
 
-                        // Due Reviews Queue
+                        // FSRS-5 Review Queue
                         item(key = "due_header") {
                             SectionHeaderRow(
-                                title = "Due Reviews (${state.dueReviews.size})",
-                                trailing = "FSRS-5"
+                                title = "FSRS Review Queue (${state.dueReviews.size})",
+                                trailing = "Spaced repetition"
                             )
                         }
 
@@ -407,13 +409,22 @@ fun HomeScreen(
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Schedule,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        Surface(
+                                            modifier = Modifier.size(36.dp),
+                                            shape = CircleShape,
+                                            color = semantics.easyContainer
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Schedule,
+                                                    contentDescription = null,
+                                                    tint = semantics.easyText,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
                                         Text(
-                                            text = "All caught up. Rate a problem after solving to schedule its next spaced-repetition review.",
+                                            text = "All caught up! Rate a solved problem to schedule its next FSRS-5 review.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -421,17 +432,104 @@ fun HomeScreen(
                                 }
                             }
                         } else {
-                            items(
-                                items = state.dueReviews,
-                                key = { it.progress.slug }
-                            ) { item ->
-                                DueReviewCard(
-                                    item = item,
-                                    onClick = { onOpenProblem(item.progress.slug) }
-                                )
+                            item(key = "due_carousel") {
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    contentPadding = PaddingValues(end = 4.dp)
+                                ) {
+                                    items(
+                                        items = state.dueReviews,
+                                        key = { it.progress.slug }
+                                    ) { item ->
+                                        DueReviewCarouselCard(
+                                            item = item,
+                                            onClick = { onOpenProblem(item.progress.slug) }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StreakFlameBadge(streakDays: Int) {
+    val semantics = LocalSemanticColors.current
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = semantics.streakContainer,
+        border = BorderStroke(1.dp, semantics.streakAccent.copy(alpha = 0.4f)),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.LocalFireDepartment,
+                contentDescription = "Streak",
+                tint = semantics.streakAccent,
+                modifier = Modifier.size(15.dp)
+            )
+            Text(
+                text = "${streakDays}d",
+                style = MonoTabularStyle.copy(
+                    fontSize = MaterialTheme.typography.labelMedium.fontSize,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = semantics.streakText
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactAudienceToggle(
+    selectedAudience: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            listOf("student" to "Stu", "professional" to "Pro").forEach { (value, label) ->
+                val selected = selectedAudience == value
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable { onSelect(value) }
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                        ),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                    )
                 }
             }
         }
@@ -453,8 +551,8 @@ private fun StreakAndGoalCard(
         animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
         label = "goalRing"
     )
-    val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val accentColor = MaterialTheme.colorScheme.primary
+    val trackColor = MaterialTheme.colorScheme.outlineVariant
+    val activeColor = semantics.mintSuccess
 
     AestheticCard {
         Row(
@@ -465,42 +563,49 @@ private fun StreakAndGoalCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(accentColor.copy(alpha = 0.14f)),
-                        contentAlignment = Alignment.Center
+                    Surface(
+                        modifier = Modifier.size(34.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = semantics.streakContainer,
+                        border = BorderStroke(1.dp, semantics.streakAccent.copy(alpha = 0.35f)),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.LocalFireDepartment,
-                            contentDescription = "Current streak",
-                            tint = accentColor,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.LocalFireDepartment,
+                                contentDescription = "Current streak",
+                                tint = semantics.streakAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                     Text(
                         text = "$streakDays-day streak",
-                        style = MaterialTheme.typography.titleLarge
+                        style = MonoTabularStyle.copy(
+                            fontSize = MaterialTheme.typography.titleLarge.fontSize,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
                 Text(
                     text = if (todaySolved >= dailyGoal) {
-                        "Goal reached · $todaySolved/$dailyGoal solved today"
+                        "Daily goal complete · $todaySolved/$dailyGoal solved!"
                     } else {
                         "${dailyGoal - todaySolved} more solve to hit today's goal"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (todaySolved >= dailyGoal) {
-                        semantics.ac
+                        semantics.easyText
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     }
@@ -511,25 +616,28 @@ private fun StreakAndGoalCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
                     ) {
                         Text(
                             text = if (audience == "professional") "Pro Track" else "Student Track",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer
+                        shape = RoundedCornerShape(999.dp),
+                        color = semantics.easyContainer
                     ) {
                         Text(
-                            text = "$solvedTotal solved total",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            text = "$solvedTotal solved",
+                            style = MonoTabularStyle.copy(
+                                fontSize = MaterialTheme.typography.labelSmall.fontSize,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = semantics.easyText,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
                 }
@@ -551,7 +659,7 @@ private fun StreakAndGoalCard(
                         style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                     )
                     drawArc(
-                        color = accentColor,
+                        color = activeColor,
                         startAngle = -90f,
                         sweepAngle = 360f * animatedProgress,
                         useCenter = false,
@@ -568,7 +676,7 @@ private fun StreakAndGoalCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "today",
+                        text = "goal",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -579,86 +687,83 @@ private fun StreakAndGoalCard(
 }
 
 @Composable
-private fun DailyChallengeCard(
+private fun DailyChallengeHeroCard(
     daily: DailyChallenge,
     onClick: () -> Unit
 ) {
-    HeroAccentCard(onClick = onClick) {
+    GamifiedHeroBannerCard(onClick = onClick) {
         Column(
             modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                StatusDotPill(
-                    label = if (daily.isOfflineFallback) {
-                        "Offline Pick · ${daily.date}"
-                    } else {
-                        "Daily Challenge · ${daily.date}"
-                    },
-                    dotColor = MaterialTheme.colorScheme.primary
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                    contentDescription = "Open daily challenge",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Text(
-                text = daily.title,
-                style = MaterialTheme.typography.titleLarge
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color.White.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
                 ) {
-                    DifficultyBadge(difficulty = daily.difficulty)
-                    if (daily.pattern.isNotBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh
-                        ) {
-                            Text(
-                                text = daily.pattern,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
+                    Text(
+                        text = if (daily.isOfflineFallback) {
+                            "Offline Pick · ${daily.date}"
+                        } else {
+                            "Daily Challenge · ${daily.date}"
+                        },
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+                DifficultyBadge(difficulty = daily.difficulty)
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = daily.title,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = Color.White
+                )
+                if (daily.pattern.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color.White.copy(alpha = 0.14f)
+                    ) {
+                        Text(
+                            text = daily.pattern,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White.copy(alpha = 0.92f),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
                     }
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Today,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = "Solve",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
+            }
+
+            TactileButton(
+                onClick = onClick,
+                containerColor = Color.White,
+                lipColor = Color(0xFFDCD6FF),
+                contentColor = Color(0xFF4F46E5)
+            ) {
+                Text(
+                    text = "Solve Daily Challenge",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                )
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }
 }
 
 @Composable
-private fun DueReviewCard(
+private fun DueReviewCarouselCard(
     item: DueReviewItem,
     onClick: () -> Unit
 ) {
@@ -669,46 +774,47 @@ private fun DueReviewCard(
             .format(DateTimeFormatter.ISO_LOCAL_DATE)
     } ?: "Now"
 
-    AestheticCard(onClick = onClick) {
-        Row(
+    AestheticCard(
+        onClick = onClick,
+        modifier = Modifier.width(256.dp)
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Text(
+                text = item.summary?.title ?: item.progress.slug,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                item.summary?.let { DifficultyBadge(difficulty = it.difficulty) }
                 Text(
-                    text = item.summary?.title ?: item.progress.slug,
-                    style = MaterialTheme.typography.titleSmall,
+                    text = "${item.progress.fsrsReps} reps · $dueDateStr",
+                    style = MonoTabularStyle.copy(
+                        fontSize = MaterialTheme.typography.bodySmall.fontSize
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    item.summary?.let { DifficultyBadge(difficulty = it.difficulty) }
-                    Text(
-                        text = "Due $dueDateStr · ${item.progress.fsrsReps} reps",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
+            TactileButton(
+                onClick = onClick,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                lipColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
-                    text = "Review",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    text = "Review Now",
+                    style = MaterialTheme.typography.labelLarge
                 )
             }
         }

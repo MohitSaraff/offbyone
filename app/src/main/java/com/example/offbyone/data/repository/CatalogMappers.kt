@@ -8,6 +8,7 @@ import com.example.offbyone.core.database.ProblemDetailEntity
 import com.example.offbyone.core.database.ProblemSummaryEntity
 import com.example.offbyone.core.database.RoadmapEntity
 import com.example.offbyone.core.database.RoadmapModuleEntity
+import com.example.offbyone.core.database.RoadmapTopicSessionEntity
 import com.example.offbyone.core.network.DailyDto
 import com.example.offbyone.core.network.ManifestDto
 import com.example.offbyone.core.network.ParsonsDto
@@ -26,6 +27,7 @@ import com.example.offbyone.domain.model.ProblemHint
 import com.example.offbyone.domain.model.ProblemSolution
 import com.example.offbyone.domain.model.ProblemSummary
 import com.example.offbyone.domain.model.RoadmapModule
+import com.example.offbyone.domain.model.RoadmapTopicSession
 import com.example.offbyone.domain.model.TestCaseItem
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -159,18 +161,39 @@ fun RoadmapModuleDto.toEntity(roadmapId: String, json: Json): RoadmapModuleEntit
     orderIndex = order,
     conceptCardMd = conceptCardMd,
     keyTemplatesMd = keyTemplatesMd,
-    problemSlugsJson = json.encodeToString(problemSlugs)
+    problemSlugsJson = json.encodeToString(problemSlugs),
+    batchSize = (batchSize ?: 8).coerceAtLeast(1),
+    totalProblemCount = (totalProblemCount ?: problemSlugs.size).coerceAtLeast(problemSlugs.size),
+    hasMoreProblems = hasMoreProblems ?: false
 )
 
-fun RoadmapModuleEntity.toDomain(json: Json): RoadmapModule = RoadmapModule(
+fun RoadmapModuleEntity.toDomain(json: Json): RoadmapModule {
+    val slugs = runCatching { json.decodeFromString<List<String>>(problemSlugsJson) }.getOrDefault(emptyList())
+    return RoadmapModule(
+        roadmapId = roadmapId,
+        moduleId = moduleId,
+        title = title,
+        pattern = pattern,
+        order = orderIndex,
+        conceptCardMd = conceptCardMd,
+        keyTemplatesMd = keyTemplatesMd,
+        problemSlugs = slugs,
+        batchSize = batchSize.coerceAtLeast(1),
+        totalProblemCount = totalProblemCount.coerceAtLeast(slugs.size),
+        hasMoreProblems = hasMoreProblems
+    )
+}
+
+fun RoadmapTopicSessionEntity.toDomain(json: Json): RoadmapTopicSession = RoadmapTopicSession(
     roadmapId = roadmapId,
     moduleId = moduleId,
-    title = title,
     pattern = pattern,
-    order = orderIndex,
-    conceptCardMd = conceptCardMd,
-    keyTemplatesMd = keyTemplatesMd,
-    problemSlugs = runCatching { json.decodeFromString<List<String>>(problemSlugsJson) }.getOrDefault(emptyList())
+    audience = audience,
+    seed = seed,
+    nextOffset = nextOffset,
+    extraSlugs = runCatching { json.decodeFromString<List<String>>(extraSlugsJson) }.getOrDefault(emptyList()),
+    hasMore = hasMore,
+    updatedAt = updatedAt
 )
 
 fun PatternSprintDto.toEntity(json: Json): PatternSprintEntity = PatternSprintEntity(

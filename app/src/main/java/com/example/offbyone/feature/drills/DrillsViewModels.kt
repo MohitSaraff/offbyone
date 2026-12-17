@@ -11,12 +11,14 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Random
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -91,7 +93,9 @@ class PatternSprintViewModel @AssistedInject constructor(
 
     init {
         viewModelScope.launch {
-            catalogRepository.observePatternDrills().collectLatest { drills ->
+            catalogRepository.observePatternDrills()
+                .flowOn(Dispatchers.Default)
+                .collectLatest { drills ->
                 if (drills.isEmpty()) {
                     _uiState.update { it.copy(isLoading = false, drills = emptyList(), currentDrill = null) }
                 } else {
@@ -272,7 +276,9 @@ class ParsonsViewModel @AssistedInject constructor(
 
     init {
         viewModelScope.launch {
-            catalogRepository.observeParsonsDrills().collectLatest { drills ->
+            catalogRepository.observeParsonsDrills()
+                .flowOn(Dispatchers.Default)
+                .collectLatest { drills ->
                 if (drills.isEmpty()) {
                     _uiState.update { it.copy(isLoading = false, drills = emptyList(), currentDrill = null) }
                 } else {

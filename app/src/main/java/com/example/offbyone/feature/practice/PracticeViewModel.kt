@@ -3,14 +3,17 @@ package com.example.offbyone.feature.practice
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.offbyone.data.preferences.AppPreferences
 import com.example.offbyone.data.repository.CatalogRepository
 import com.example.offbyone.data.repository.UserDataRepository
 import com.example.offbyone.domain.model.ManifestInfo
 import com.example.offbyone.domain.model.ProblemSummary
+import com.example.offbyone.domain.model.RandomProblemsBatch
 import com.example.offbyone.domain.model.SyncState
 import com.example.offbyone.domain.model.UserProgress
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -49,17 +53,23 @@ data class PracticeUiState(
     val progressBySlug: Map<String, UserProgress> = emptyMap(),
     val availablePatterns: List<String> = emptyList(),
     val manifest: ManifestInfo? = null,
-    val syncState: SyncState = SyncState.Idle
+    val syncState: SyncState = SyncState.Idle,
+    val selectedAudience: String = "student",
+    val randomBatch: RandomProblemsBatch? = null,
+    val isRandomLoading: Boolean = false,
+    val randomError: String? = null
 )
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class PracticeViewModel @Inject constructor(
     private val catalogRepository: CatalogRepository,
-    private val userDataRepository: UserDataRepository
+    private val userDataRepository: UserDataRepository,
+    appPreferences: AppPreferences
 ) : ViewModel() {
 
     private val filterState = MutableStateFlow(PracticeFilterState())
+    private val randomState = MutableStateFlow(Triple<RandomProblemsBatch?, Boolean, String?>(null, false, null))
 
     private val queryDebounced = filterState
         .debounce(150L)
@@ -79,29 +89,44 @@ class PracticeViewModel @Inject constructor(
     private val catalogMetaFlow = combine(
         catalogRepository.observeAllPatterns(),
         catalogRepository.observeManifest(),
-        catalogRepository.syncState
-    ) { patterns, manifest, syncState ->
-        Triple(patterns, manifest, syncState)
+        catalogRepository.syncState,
+        appPreferences.selectedAudience
+    ) { patterns, manifest, syncState, audience ->
+        MetaHolder(patterns, manifest, syncState, audience)
     }
 
     val uiState: StateFlow<PracticeUiState> = combine(
         filterState,
         filteredProblemsFlow,
         userDataRepository.observeAllProgress(),
-        catalogMetaFlow
-    ) { filter, problems, progress, meta ->
+        catalogMetaFlow,
+        randomState
+    ) { filter, problems, progress, meta, random ->
         PracticeUiState(
             filter = filter,
             problems = problems,
             progressBySlug = progress,
-            availablePatterns = meta.first,
-            manifest = meta.second,
-            syncState = meta.third
+            availablePatterns = meta.patterns,
+            manifest = meta.manifest,
+            syncState = meta.syncState,
+            selectedAudience = meta.audience,
+            randomBatch = random.first,
+            isRandomLoading = random.second,
+            randomError = random.third
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = PracticeUiState()
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = PracticeUiState()
+        )
+
+    private data class MetaHolder(
+        val patterns: List<String>,
+        val manifest: ManifestInfo?,
+        val syncState: SyncState,
+        val audience: String
     )
 
     fun onQueryChanged(query: String) {
@@ -138,6 +163,32 @@ class PracticeViewModel @Inject constructor(
 
     fun clearFilters() {
         filterState.value = PracticeFilterState()
+    }
+
+    fun drawRandomBatch(count: Int = 10) {
+        val current = uiState.value
+        val filter = current.filter
+        viewModelScope.launch {
+            randomState.update { it.copy(second = true, third = null) }
+            val result = catalogRepository.getRandomProblems(
+                count = count,
+                audience = if (filter.difficulty == null) current.selectedAudience else null,
+                pattern = filter.pattern,
+                difficulty = filter.difficulty,
+                judgeOnlyFallback = filter.judgeOnly
+            )
+            result.onSuccess { batch ->
+                randomState.value = Triple(batch, false, null)
+            }.onFailure { err ->
+                randomState.update {
+                    it.copy(second = false, third = err.message ?: "Unable to fetch random set")
+                }
+            }
+        }
+    }
+
+    fun clearRandomBatch() {
+        randomState.value = Triple(null, false, null)
     }
 
     fun toggleBookmark(slug: String) {

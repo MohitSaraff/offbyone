@@ -5,8 +5,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,14 +31,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Upload
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,10 +47,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -75,8 +76,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.offbyone.core.ui.components.AestheticCard
 import com.example.offbyone.core.ui.components.DifficultyBadge
-import com.example.offbyone.core.ui.components.HeroAccentCard
+import com.example.offbyone.core.ui.components.GamifiedHeroBannerCard
+import com.example.offbyone.core.ui.components.MonochromeSegmentedControl
 import com.example.offbyone.core.ui.components.SectionHeaderRow
+import com.example.offbyone.core.ui.components.TactileButton
 import com.example.offbyone.core.ui.theme.LocalSemanticColors
 import com.example.offbyone.core.ui.theme.MonoTabularStyle
 import com.example.offbyone.core.ui.theme.ThemeMode
@@ -95,6 +98,7 @@ fun ProfileScreen(
     onStartMock: (String) -> Unit,
     onOpenMockSession: (Long) -> Unit,
     onOpenProblem: (String) -> Unit,
+    onOpenPatternSprint: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -179,19 +183,19 @@ fun ProfileScreen(
                     StatBentoCard(
                         value = "${state.totalSolvedCount}",
                         label = "Solved",
-                        accent = MaterialTheme.colorScheme.primary,
+                        accentColor = semantics.mintSuccess,
                         modifier = Modifier.weight(1f)
                     )
                     StatBentoCard(
                         value = "${state.activeDaysLast365}",
                         label = "Active Days",
-                        accent = semantics.ac,
+                        accentColor = semantics.streakAccent,
                         modifier = Modifier.weight(1f)
                     )
                     StatBentoCard(
                         value = "${state.bookmarks.size}",
                         label = "Bookmarks",
-                        accent = semantics.accentGlow,
+                        accentColor = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -201,49 +205,67 @@ fun ProfileScreen(
             item(key = "mocks_section") {
                 SectionHeaderRow(title = "Timed Interview Mocks", trailing = "Offline")
                 Spacer(Modifier.height(8.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     state.activeMockSession?.let { active ->
-                        HeroAccentCard(onClick = { onOpenMockSession(active.id) }) {
+                        GamifiedHeroBannerCard(onClick = { onOpenMockSession(active.id) }) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(16.dp),
+                                    .padding(18.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
                                     Text(
                                         text = "ACTIVE MOCK IN PROGRESS",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = Color.White.copy(alpha = 0.85f)
                                     )
                                     Text(
                                         text = active.title,
-                                        style = MaterialTheme.typography.titleMedium
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Color.White
                                     )
                                 }
-                                Icon(
-                                    imageVector = Icons.Outlined.PlayArrow,
-                                    contentDescription = "Resume mock",
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.20f),
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.PlayArrow,
+                                            contentDescription = "Resume mock",
+                                            tint = Color.White
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         MockLaunchCard(
                             title = "2 Medium",
                             subtitle = "45 min · Interview",
+                            accentColor = MaterialTheme.colorScheme.primary,
+                            accentContainer = MaterialTheme.colorScheme.primaryContainer,
                             onClick = { onStartMock("STANDARD_2M") },
                             modifier = Modifier.weight(1f)
                         )
                         MockLaunchCard(
                             title = "1 Med + 1 Hard",
                             subtitle = "60 min · Stretch",
+                            accentColor = semantics.streakAccent,
+                            accentContainer = semantics.streakContainer,
                             onClick = { onStartMock("MIXED_MH") },
                             modifier = Modifier.weight(1f)
                         )
@@ -271,7 +293,7 @@ fun ProfileScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
+                                .padding(16.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -279,21 +301,32 @@ fun ProfileScreen(
                                 Text(session.title, style = MaterialTheme.typography.titleSmall)
                                 Text(
                                     text = dateText,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MonoTabularStyle.copy(
+                                        fontSize = MaterialTheme.typography.bodySmall.fontSize
+                                    ),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Text(
-                                text = "${session.solvedCount} solved",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = semantics.acContainer
+                            ) {
+                                Text(
+                                    text = "${session.solvedCount} solved",
+                                    style = MonoTabularStyle.copy(
+                                        fontSize = MaterialTheme.typography.labelMedium.fontSize,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = semantics.ac,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Analytics: 365-Day Heatmap
+            // Analytics: 365-Day Fresh Mint Heatmap
             item(key = "heatmap") {
                 SectionHeaderRow(title = "365-Day Activity", trailing = "${state.activeDaysLast365}d")
                 Spacer(Modifier.height(8.dp))
@@ -305,7 +338,7 @@ fun ProfileScreen(
                 )
             }
 
-            // Analytics: Difficulty Progress Rings
+            // Analytics: Difficulty Progress Rings (Semantic DSA colors strictly)
             item(key = "difficulty_rings") {
                 SectionHeaderRow(title = "Difficulty Breakdown")
                 Spacer(Modifier.height(8.dp))
@@ -331,7 +364,7 @@ fun ProfileScreen(
                 }
             }
 
-            // Analytics: Weakest Patterns
+            // Analytics: Weakest Patterns with actionable Practice Sprint pill
             if (state.weakestPatterns.isNotEmpty()) {
                 item(key = "weakest_patterns") {
                     SectionHeaderRow(title = "Focus Areas", trailing = "Accuracy")
@@ -339,37 +372,70 @@ fun ProfileScreen(
                     AestheticCard {
                         Column(
                             modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             state.weakestPatterns.forEach { item ->
-                                val barColor = if (item.accuracyPercent < 50) semantics.wa else MaterialTheme.colorScheme.primary
-                                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                val barColor = when {
+                                    item.accuracyPercent >= 70 -> semantics.mintSuccess
+                                    item.accuracyPercent >= 40 -> semantics.streakAccent
+                                    else -> semantics.hardText
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = item.pattern,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Text(
-                                            text = "${item.accuracyPercent}% (${item.acCount}/${item.totalAttempts})",
-                                            style = MonoTabularStyle.copy(
-                                                fontSize = MaterialTheme.typography.labelMedium.fontSize,
-                                                fontWeight = FontWeight.SemiBold
-                                            ),
-                                            color = barColor
-                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = item.pattern,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "${item.accuracyPercent}% (${item.acCount}/${item.totalAttempts} AC)",
+                                                style = MonoTabularStyle.copy(
+                                                    fontSize = MaterialTheme.typography.labelSmall.fontSize
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .clickable(onClick = onOpenPatternSprint)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Bolt,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = "Practice",
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = FontWeight.SemiBold
+                                                    ),
+                                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                                )
+                                            }
+                                        }
                                     }
                                     LinearProgressIndicator(
                                         progress = { (item.accuracyPercent / 100f).coerceIn(0f, 1f) },
                                         color = barColor,
-                                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        trackColor = MaterialTheme.colorScheme.outlineVariant,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(5.dp)
+                                            .height(6.dp)
                                             .clip(CircleShape)
                                     )
                                 }
@@ -392,8 +458,8 @@ fun ProfileScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(min = 54.dp)
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        .heightIn(min = 56.dp)
+                                        .padding(horizontal = 16.dp, vertical = 10.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -434,7 +500,7 @@ fun ProfileScreen(
                         state.notes.take(8).forEach { entry ->
                             AestheticCard(onClick = { onOpenProblem(entry.progress.slug) }) {
                                 Column(
-                                    modifier = Modifier.padding(14.dp),
+                                    modifier = Modifier.padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Row(
@@ -468,32 +534,24 @@ fun ProfileScreen(
 
             // Preferences (Theme, Font Size, Daily Goal)
             item(key = "preferences") {
-                SectionHeaderRow(title = "Appearance & Study Preferences")
+                SectionHeaderRow(title = "Appearance & Study")
                 Spacer(Modifier.height(8.dp))
                 AestheticCard {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Theme", style = MaterialTheme.typography.titleSmall)
-                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                                listOf(
-                                    ThemeMode.DARK to "Dark",
-                                    ThemeMode.LIGHT to "Light",
-                                    ThemeMode.SYSTEM to "System"
-                                ).forEachIndexed { idx, (mode, label) ->
-                                    SegmentedButton(
-                                        selected = state.themeMode == mode,
-                                        onClick = { viewModel.setThemeMode(mode) },
-                                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = 3),
-                                        label = { Text(label) }
-                                    )
-                                }
-                            }
+                            val modes = listOf(ThemeMode.DARK, ThemeMode.LIGHT, ThemeMode.SYSTEM)
+                            MonochromeSegmentedControl(
+                                options = listOf("Dark", "Light", "System"),
+                                selectedIndex = modes.indexOf(state.themeMode).coerceAtLeast(0),
+                                onSelect = { idx -> viewModel.setThemeMode(modes[idx]) }
+                            )
                         }
 
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -501,7 +559,10 @@ fun ProfileScreen(
                                 Text("Code Font Size", style = MaterialTheme.typography.titleSmall)
                                 Text(
                                     text = "${state.codeFontSizeSp} sp",
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MonoTabularStyle.copy(
+                                        fontSize = MaterialTheme.typography.labelLarge.fontSize,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -509,18 +570,25 @@ fun ProfileScreen(
                                 value = state.codeFontSizeSp.toFloat(),
                                 onValueChange = { viewModel.setCodeFontSize(it.roundToInt()) },
                                 valueRange = 11f..22f,
-                                steps = 10
+                                steps = 10,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                                    inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
+                                )
                             )
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                shape = RoundedCornerShape(16.dp),
+                                color = semantics.codeSurface,
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = "def solve(nums: list[int]) -> int:",
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = state.codeFontSizeSp.sp,
-                                    modifier = Modifier.padding(10.dp)
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(12.dp)
                                 )
                             }
                         }
@@ -530,13 +598,33 @@ fun ProfileScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
-                                Text("Daily Solve Goal", style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    text = "${state.dailyGoal} problem(s) per day",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Surface(
+                                    modifier = Modifier.size(34.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = semantics.streakContainer
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.LocalFireDepartment,
+                                            contentDescription = null,
+                                            tint = semantics.streakAccent,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                Column {
+                                    Text("Daily Solve Goal", style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        text = "${state.dailyGoal} problem(s) per day",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(
@@ -551,6 +639,7 @@ fun ProfileScreen(
                                         fontSize = MaterialTheme.typography.titleMedium.fontSize,
                                         fontWeight = FontWeight.Bold
                                     ),
+                                    color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(horizontal = 8.dp)
                                 )
                                 IconButton(
@@ -572,7 +661,7 @@ fun ProfileScreen(
                 AestheticCard {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
                             text = "Export progress, FSRS intervals, notes, drafts, attempts, and mock history to a local JSON file. Imports merge by newest timestamp.",
@@ -582,12 +671,9 @@ fun ProfileScreen(
 
                         state.backupMessage?.let { msg ->
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (state.backupIsError) {
-                                    semantics.wa.copy(alpha = 0.14f)
-                                } else {
-                                    semantics.ac.copy(alpha = 0.14f)
-                                },
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -598,11 +684,11 @@ fun ProfileScreen(
                                     Text(
                                         text = msg,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (state.backupIsError) semantics.wa else semantics.ac,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.weight(1f)
                                     )
                                     TextButton(onClick = viewModel::dismissBackupBanner) {
-                                        Text("OK")
+                                        Text("OK", color = MaterialTheme.colorScheme.primary)
                                     }
                                 }
                             }
@@ -614,25 +700,23 @@ fun ProfileScreen(
                         ) {
                             OutlinedButton(
                                 onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = 49.dp)
                             ) {
                                 Icon(Icons.Outlined.Upload, contentDescription = null)
                                 Spacer(Modifier.width(6.dp))
-                                Text("Import JSON")
+                                Text("Import")
                             }
-                            Button(
+                            TactileButton(
                                 onClick = { exportLauncher.launch("offbyone-backup.json") },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
+                                modifier = Modifier.weight(1f)
                             ) {
                                 Icon(Icons.Outlined.Download, contentDescription = null)
                                 Spacer(Modifier.width(6.dp))
-                                Text("Export JSON")
+                                Text("Export", style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -646,7 +730,7 @@ fun ProfileScreen(
 private fun StatBentoCard(
     value: String,
     label: String,
-    accent: Color,
+    accentColor: Color,
     modifier: Modifier = Modifier
 ) {
     AestheticCard(modifier = modifier) {
@@ -662,7 +746,7 @@ private fun StatBentoCard(
                     fontSize = MaterialTheme.typography.headlineSmall.fontSize,
                     fontWeight = FontWeight.Bold
                 ),
-                color = accent
+                color = accentColor
             )
             Text(
                 text = label,
@@ -679,6 +763,8 @@ private fun StatBentoCard(
 private fun MockLaunchCard(
     title: String,
     subtitle: String,
+    accentColor: Color,
+    accentContainer: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -689,27 +775,30 @@ private fun MockLaunchCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 78.dp)
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .heightIn(min = 84.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
+                Surface(
+                    modifier = Modifier.size(30.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    color = accentContainer,
+                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.25f)),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Timer,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Timer,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
                 Text(text = title, style = MaterialTheme.typography.titleSmall)
             }
@@ -729,8 +818,7 @@ private fun ActivityHeatmapCard(
     activeDays: Int,
     totalSolved: Int
 ) {
-    val emptyColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val accent = MaterialTheme.colorScheme.primary
+    val ramp = LocalSemanticColors.current.heatmapRamp
 
     AestheticCard {
         Column(
@@ -743,13 +831,18 @@ private fun ActivityHeatmapCard(
             ) {
                 Text(
                     text = "$activeDays active day(s) in last 365d",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MonoTabularStyle.copy(
+                        fontSize = MaterialTheme.typography.bodySmall.fontSize
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "$totalSolved total solved",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = accent
+                    text = "$totalSolved solved",
+                    style = MonoTabularStyle.copy(
+                        fontSize = MaterialTheme.typography.labelLarge.fontSize,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = LocalSemanticColors.current.mintSuccess
                 )
             }
 
@@ -773,7 +866,7 @@ private fun ActivityHeatmapCard(
                 ) {
                     val cellPx = cellSizeDp.toPx()
                     val gapPx = gapDp.toPx()
-                    val radius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx())
+                    val radius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
                     val totalSlots = totalCols * rows
                     val startEpoch = todayEpochDay - (totalSlots - 1)
 
@@ -783,11 +876,12 @@ private fun ActivityHeatmapCard(
                             val day = startEpoch + offsetDays
                             val count = dailyCounts[day] ?: 0
                             val color = when {
-                                day > todayEpochDay || day < todayEpochDay - 364 -> emptyColor.copy(alpha = 0.35f)
-                                count == 0 -> emptyColor
-                                count == 1 -> accent.copy(alpha = 0.35f)
-                                count in 2..3 -> accent.copy(alpha = 0.65f)
-                                else -> accent
+                                day > todayEpochDay || day < todayEpochDay - 364 -> ramp[0].copy(alpha = 0.4f)
+                                count <= 0 -> ramp[0]
+                                count == 1 -> ramp[1]
+                                count == 2 -> ramp[2]
+                                count == 3 -> ramp[3]
+                                else -> ramp[4]
                             }
                             drawRoundRect(
                                 color = color,
@@ -800,7 +894,7 @@ private fun ActivityHeatmapCard(
                 }
             }
 
-            // Intensity Legend
+            // Fresh Mint Intensity Legend
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
@@ -813,16 +907,11 @@ private fun ActivityHeatmapCard(
                 )
                 Spacer(Modifier.width(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    listOf(
-                        emptyColor,
-                        accent.copy(alpha = 0.35f),
-                        accent.copy(alpha = 0.65f),
-                        accent
-                    ).forEach { swatchColor ->
+                    ramp.forEach { swatchColor ->
                         Box(
                             modifier = Modifier
                                 .size(10.dp)
-                                .clip(RoundedCornerShape(2.dp))
+                                .clip(RoundedCornerShape(3.dp))
                                 .background(swatchColor)
                         )
                     }
@@ -843,7 +932,7 @@ private fun DifficultyRingItem(
     analytics: DifficultyAnalytics,
     ringColor: Color
 ) {
-    val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val trackColor = MaterialTheme.colorScheme.outlineVariant
     val denom = analytics.judgedTotal.coerceAtLeast(analytics.solvedCount).coerceAtLeast(1)
     val targetFraction = (analytics.solvedCount.toFloat() / denom).coerceIn(0f, 1f)
     val animatedFraction by animateFloatAsState(
@@ -858,10 +947,10 @@ private fun DifficultyRingItem(
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.size(66.dp)
+            modifier = Modifier.size(68.dp)
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val stroke = 6.dp.toPx()
+                val stroke = 6.5.dp.toPx()
                 drawArc(
                     color = trackColor,
                     startAngle = -90f,
@@ -882,17 +971,20 @@ private fun DifficultyRingItem(
                 style = MonoTabularStyle.copy(
                     fontSize = MaterialTheme.typography.titleSmall.fontSize,
                     fontWeight = FontWeight.Bold
-                )
+                ),
+                color = MaterialTheme.colorScheme.onSurface
             )
         }
         Text(
             text = analytics.difficulty,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
             color = ringColor
         )
         Text(
             text = "${analytics.solvedCount}/${analytics.judgedTotal} judged",
-            style = MaterialTheme.typography.labelSmall,
+            style = MonoTabularStyle.copy(
+                fontSize = MaterialTheme.typography.labelSmall.fontSize
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -905,7 +997,7 @@ private fun EmptyCollectionNote(message: String) {
             text = message,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(14.dp)
+            modifier = Modifier.padding(16.dp)
         )
     }
 }

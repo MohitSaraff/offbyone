@@ -2,6 +2,7 @@ package com.example.offbyone.data.repository
 
 import com.example.offbyone.core.database.CatalogDao
 import com.example.offbyone.core.database.ProblemDetailEntity
+import com.example.offbyone.core.database.RoadmapTopicSessionEntity
 import com.example.offbyone.core.network.DsaApiService
 import com.example.offbyone.core.network.IndexStreamParser
 import com.example.offbyone.core.network.normalizeRelativePath
@@ -12,7 +13,10 @@ import com.example.offbyone.domain.model.ParsonsDrill
 import com.example.offbyone.domain.model.PatternSprintDrill
 import com.example.offbyone.domain.model.ProblemDetail
 import com.example.offbyone.domain.model.ProblemSummary
+import com.example.offbyone.domain.model.RandomProblemsBatch
 import com.example.offbyone.domain.model.Roadmap
+import com.example.offbyone.domain.model.RoadmapBatchLoadResult
+import com.example.offbyone.domain.model.RoadmapTopicSession
 import com.example.offbyone.domain.model.SyncState
 import java.time.LocalDate
 import javax.inject.Inject
@@ -45,6 +49,7 @@ class CatalogRepository @Inject constructor(
     private val json: Json
 ) {
     private val syncMutex = Mutex()
+    private val batchLoadMutex = Mutex()
     private val _syncState = MutableStateFlow<SyncState>(SyncState.Idle)
     val syncState: StateFlow<SyncState> = _syncState.asStateFlow()
 
@@ -56,6 +61,13 @@ class CatalogRepository @Inject constructor(
 
     fun observeCachedProblemSlugs(): Flow<Set<String>> =
         catalogDao.observeCachedProblemSlugs().map { it.toSet() }
+
+    fun observeRoadmapTopicSessions(): Flow<Map<Pair<String, String>, RoadmapTopicSession>> =
+        catalogDao.observeRoadmapTopicSessions().map { list ->
+            list.associate { entity ->
+                (entity.roadmapId to entity.moduleId) to entity.toDomain(json)
+            }
+        }
 
     fun observeProblems(
         query: String,
@@ -124,7 +136,9 @@ class CatalogRepository @Inject constructor(
             val validSimilar = if (rawSimilar.isEmpty()) {
                 emptyList()
             } else {
-                catalogDao.filterExistingSlugs(rawSimilar)
+                rawSimilar.distinct().chunked(500).flatMap { chunk ->
+                    catalogDao.filterExistingSlugs(chunk)
+                }
             }
             entity.toDomain(json, validSimilar)
         }
@@ -133,7 +147,13 @@ class CatalogRepository @Inject constructor(
         catalogDao.observeProblemSummary(slug).map { it?.toDomain(json) }
 
     suspend fun getProblemsBySlugs(slugs: List<String>): List<ProblemSummary> =
-        if (slugs.isEmpty()) emptyList() else catalogDao.getProblemsBySlugs(slugs).map { it.toDomain(json) }
+        if (slugs.isEmpty()) {
+            emptyList()
+        } else {
+            slugs.distinct().chunked(500).flatMap { chunk ->
+                catalogDao.getProblemsBySlugs(chunk)
+            }.map { it.toDomain(json) }
+        }
 
     fun observeDailyChallenge(todayDate: String = LocalDate.now().toString()): Flow<DailyChallenge?> =
         catalogDao.observeLatestDaily().map { latest ->
@@ -227,14 +247,112 @@ class CatalogRepository @Inject constructor(
         }
     }
 
-    suspend fun getOrFetchProblemDetail(slug: String): Result<ProblemDetail> = withContext(Dispatchers.IO) {
+    suspend fun getRandomProblems(
+        count: Int = 10,
+        audience: String? = null,
+        pattern: String? = null,
+        difficulty: String? = null,
+        judgeOnlyFallback: Boolean = false
+    ): Result<RandomProblemsBatch> = withContext(Dispatchers.IO) {
+        val safeCount = count.coerceIn(1, 50)
+        val cleanPattern = pattern?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanDifficulty = difficulty?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanAudience = audience?.trim()?.takeIf { it.isNotEmpty() }
+        try {
+            val response = api.getRandomProblems(
+                count = safeCount,
+                audience = cleanAudience,
+                pattern = cleanPattern,
+                difficulty = cleanDifficulty
+            )
+            val entities = response.problems.map { it.toEntity(json) }
+            if (entities.isNotEmpty()) {
+                catalogDao.insertSummariesIgnore(entities)
+            }
+            val domain = response.problems.map { it.toEntity(json).toDomain(json) }
+            if (domain.isNotEmpty()) {
+                Result.success(
+                    RandomProblemsBatch(
+                        totalAvailable = response.totalAvailable.coerceAtLeast(domain.size),
+                        problems = domain,
+                        isOfflineFallback = false
+                    )
+                )
+            } else {
+                fallbackRandomProblems(
+                    count = safeCount,
+                    audience = cleanAudience,
+                    pattern = cleanPattern,
+                    difficulty = cleanDifficulty,
+                    judgeOnly = judgeOnlyFallback,
+                    cause = IllegalStateException("Empty random response")
+                )
+            }
+        } catch (e: Throwable) {
+            fallbackRandomProblems(
+                count = safeCount,
+                audience = cleanAudience,
+                pattern = cleanPattern,
+                difficulty = cleanDifficulty,
+                judgeOnly = judgeOnlyFallback,
+                cause = e
+            )
+        }
+    }
+
+    private suspend fun fallbackRandomProblems(
+        count: Int,
+        audience: String?,
+        pattern: String?,
+        difficulty: String?,
+        judgeOnly: Boolean,
+        cause: Throwable
+    ): Result<RandomProblemsBatch> {
+        val difficulties = when {
+            difficulty != null -> listOf(difficulty)
+            audience.equals("student", ignoreCase = true) -> listOf("Easy", "Medium")
+            audience.equals("professional", ignoreCase = true) ||
+                audience.equals("pro", ignoreCase = true) -> listOf("Medium", "Hard")
+            else -> listOf("Easy", "Medium", "Hard")
+        }
+        val sampled = catalogDao.getRandomProblems(
+            difficulties = difficulties,
+            pattern = pattern,
+            judgeOnly = judgeOnly,
+            limit = count
+        )
+        return if (sampled.isNotEmpty()) {
+            Result.success(
+                RandomProblemsBatch(
+                    totalAvailable = sampled.size,
+                    problems = sampled.map { it.toDomain(json) },
+                    isOfflineFallback = true
+                )
+            )
+        } else {
+            Result.failure(cause)
+        }
+    }
+
+    suspend fun getOrFetchProblemDetail(
+        slug: String,
+        fallbackDetailPath: String? = null,
+        preferFallbackPath: Boolean = false
+    ): Result<ProblemDetail> = withContext(Dispatchers.IO) {
         val cached = catalogDao.getProblemDetail(slug)
         if (cached != null && !cached.isStale) {
             return@withContext Result.success(toDomainWithValidSimilar(cached))
         }
         try {
             val summary = catalogDao.getProblemSummary(slug)
-            val path = normalizeRelativePath(summary?.detailPath ?: "data/problems/$slug.json")
+            val resolvedPath = if (preferFallbackPath && !fallbackDetailPath.isNullOrBlank()) {
+                fallbackDetailPath
+            } else {
+                summary?.detailPath?.takeIf { it.isNotBlank() }
+                    ?: fallbackDetailPath?.takeIf { it.isNotBlank() }
+                    ?: "data/problems/$slug.json"
+            }
+            val path = normalizeRelativePath(resolvedPath)
             val dto = api.getProblemDetail(path)
             val entity = dto.toEntity(json, System.currentTimeMillis())
             catalogDao.upsertProblemDetail(entity)
@@ -248,14 +366,168 @@ class CatalogRepository @Inject constructor(
         }
     }
 
+    suspend fun ensureProblemDetailsLoaded(slugs: List<String>): Result<Int> = withContext(Dispatchers.IO) {
+        if (slugs.isEmpty()) return@withContext Result.success(0)
+        val distinctSlugs = slugs.distinct()
+        val summariesBySlug = getProblemsBySlugs(distinctSlugs).associateBy { it.slug }
+        val targets = distinctSlugs.map { slug ->
+            slug to summariesBySlug[slug]?.detailPath?.takeIf { it.isNotBlank() }
+        }
+        val failed = prefetchProblemDetailsInternal(targets, preferProvidedPath = false)
+        if (failed.isEmpty()) {
+            Result.success(targets.size)
+        } else {
+            Result.failure(
+                IllegalStateException("Unable to load ${failed.size} problem detail(s). Check your connection and retry.")
+            )
+        }
+    }
+
+    suspend fun loadNextRoadmapBatch(
+        roadmapId: String,
+        moduleId: String,
+        seedGenerator: () -> String = { kotlin.random.Random.nextInt(100_000_000, 999_999_999).toString() }
+    ): Result<RoadmapBatchLoadResult> = batchLoadMutex.withLock {
+        withContext(Dispatchers.IO) {
+            try {
+                val roadmap = catalogDao.getRoadmap(roadmapId)
+                    ?: return@withContext Result.failure(IllegalStateException("Roadmap not found"))
+                val module = catalogDao.getRoadmapModule(roadmapId, moduleId)
+                    ?: return@withContext Result.failure(IllegalStateException("Module not found"))
+
+                val initialSlugs = runCatching {
+                    json.decodeFromString<List<String>>(module.problemSlugsJson)
+                }.getOrDefault(emptyList())
+                val existingSession = catalogDao.getRoadmapTopicSession(roadmapId, moduleId)
+                val existingExtraSlugs = existingSession?.let {
+                    runCatching { json.decodeFromString<List<String>>(it.extraSlugsJson) }.getOrDefault(emptyList())
+                }.orEmpty()
+
+                if (existingSession != null && !existingSession.hasMore) {
+                    return@withContext Result.success(
+                        RoadmapBatchLoadResult(
+                            addedSlugs = emptyList(),
+                            allExtraSlugs = existingExtraSlugs,
+                            hasMore = false,
+                            nextOffset = existingSession.nextOffset
+                        )
+                    )
+                }
+
+                val seed = if (existingSession == null || existingSession.seed.isBlank()) {
+                    seedGenerator()
+                } else {
+                    existingSession.seed
+                }
+                val offset = if (existingSession == null || existingSession.seed.isBlank()) {
+                    0
+                } else {
+                    existingSession.nextOffset
+                }
+                val excludeParam = initialSlugs.takeIf { it.isNotEmpty() }?.joinToString(",")
+                val count = module.batchSize.coerceAtLeast(1)
+
+                val response = api.getRandomProblems(
+                    count = count,
+                    audience = roadmap.audience.takeIf { it.isNotBlank() },
+                    pattern = module.pattern.takeIf { it.isNotBlank() },
+                    exclude = excludeParam,
+                    seed = seed,
+                    offset = offset
+                )
+
+                val seen = (initialSlugs + existingExtraSlugs).toMutableSet()
+                val uniqueProblems = response.problems.filter { dto ->
+                    dto.slug.isNotBlank() && seen.add(dto.slug)
+                }
+
+                if (response.problems.isNotEmpty()) {
+                    catalogDao.insertSummariesIgnore(response.problems.map { it.toEntity(json) })
+                }
+
+                val failedDetailSlugs = if (uniqueProblems.isNotEmpty()) {
+                    prefetchProblemDetailsInternal(
+                        uniqueProblems.map { dto ->
+                            dto.slug to dto.detailPath.takeIf { it.isNotBlank() }
+                        },
+                        preferProvidedPath = true
+                    )
+                } else {
+                    emptyList()
+                }
+
+                val returnedNoNewProblems = response.problems.isEmpty() || uniqueProblems.isEmpty()
+                val nextHasMore = !returnedNoNewProblems && (response.hasMore == true)
+                val nextOffsetValue = response.nextOffset ?: (offset + response.problems.size)
+                val updatedExtraSlugs = existingExtraSlugs + uniqueProblems.map { it.slug }
+
+                catalogDao.upsertRoadmapTopicSession(
+                    RoadmapTopicSessionEntity(
+                        roadmapId = roadmapId,
+                        moduleId = moduleId,
+                        pattern = module.pattern,
+                        audience = roadmap.audience,
+                        seed = seed,
+                        nextOffset = nextOffsetValue,
+                        extraSlugsJson = json.encodeToString(updatedExtraSlugs),
+                        hasMore = nextHasMore,
+                        updatedAt = System.currentTimeMillis()
+                    )
+                )
+
+                Result.success(
+                    RoadmapBatchLoadResult(
+                        addedSlugs = uniqueProblems.map { it.slug },
+                        allExtraSlugs = updatedExtraSlugs,
+                        hasMore = nextHasMore,
+                        nextOffset = nextOffsetValue,
+                        failedDetailSlugs = failedDetailSlugs
+                    )
+                )
+            } catch (e: Throwable) {
+                Result.failure(e)
+            }
+        }
+    }
+
+    private suspend fun prefetchProblemDetailsInternal(
+        targets: List<Pair<String, String?>>,
+        preferProvidedPath: Boolean
+    ): List<String> = coroutineScope {
+        if (targets.isEmpty()) return@coroutineScope emptyList()
+        val semaphore = Semaphore(3)
+        val mutex = Mutex()
+        val failed = mutableListOf<String>()
+        targets.map { (slug, path) ->
+            async(Dispatchers.IO) {
+                semaphore.withPermit {
+                    val result = getOrFetchProblemDetail(
+                        slug = slug,
+                        fallbackDetailPath = path,
+                        preferFallbackPath = preferProvidedPath
+                    )
+                    if (result.isFailure) {
+                        mutex.withLock { failed.add(slug) }
+                    }
+                }
+            }
+        }.awaitAll()
+        failed
+    }
+
     fun downloadModuleProblems(roadmapId: String, moduleId: String): Flow<ModuleDownloadProgress> = channelFlow {
         val module = catalogDao.getRoadmapModule(roadmapId, moduleId)
         if (module == null) {
             send(ModuleDownloadProgress(roadmapId, moduleId, 0, 0, isRunning = false, error = "Module not found"))
             return@channelFlow
         }
-        val slugs = runCatching { json.decodeFromString<List<String>>(module.problemSlugsJson) }
+        val initialSlugs = runCatching { json.decodeFromString<List<String>>(module.problemSlugsJson) }
             .getOrDefault(emptyList())
+        val extraSlugs = catalogDao.getRoadmapTopicSession(roadmapId, moduleId)?.let { session ->
+            runCatching { json.decodeFromString<List<String>>(session.extraSlugsJson) }
+                .getOrDefault(emptyList())
+        }.orEmpty()
+        val slugs = (initialSlugs + extraSlugs).distinct()
         if (slugs.isEmpty()) {
             send(ModuleDownloadProgress(roadmapId, moduleId, 0, 0, isRunning = false))
             return@channelFlow

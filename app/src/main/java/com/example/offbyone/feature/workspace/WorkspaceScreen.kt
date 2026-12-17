@@ -5,7 +5,7 @@ import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -41,12 +40,9 @@ import androidx.compose.material.icons.outlined.Publish
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,10 +50,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -69,6 +64,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -84,9 +80,11 @@ import com.example.offbyone.core.judge.JudgeResult
 import com.example.offbyone.core.ui.components.AestheticCard
 import com.example.offbyone.core.ui.components.AsyncMarkdown
 import com.example.offbyone.core.ui.components.DifficultyBadge
-import com.example.offbyone.core.ui.components.HeroAccentCard
+import com.example.offbyone.core.ui.components.MonochromePillChip
+import com.example.offbyone.core.ui.components.MonochromeSegmentedControl
 import com.example.offbyone.core.ui.components.PracticeOnlyBadge
 import com.example.offbyone.core.ui.components.StatusDotPill
+import com.example.offbyone.core.ui.components.TactileButton
 import com.example.offbyone.core.ui.components.VerdictBadge
 import com.example.offbyone.core.ui.theme.LocalCodeFontSize
 import com.example.offbyone.core.ui.theme.LocalSemanticColors
@@ -157,7 +155,7 @@ fun WorkspaceScreen(
                                 val mins = rem / 60
                                 val secs = rem % 60
                                 Text(
-                                    text = String.format(Locale.US, "Mock %02d:%02d", mins, secs),
+                                    text = String.format(Locale.US, "MOCK %02d:%02d", mins, secs),
                                     style = MonoTabularStyle.copy(
                                         fontSize = MaterialTheme.typography.labelSmall.fontSize,
                                         fontWeight = FontWeight.SemiBold
@@ -165,21 +163,21 @@ fun WorkspaceScreen(
                                     color = if (rem < 300) {
                                         semantics.wa
                                     } else {
-                                        MaterialTheme.colorScheme.primary
+                                        MaterialTheme.colorScheme.onSurface
                                     }
                                 )
                             } else if (state.progress.status == ProblemStatus.SOLVED) {
                                 Text(
                                     text = "Solved",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = semantics.ac
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             if (state.detail?.isStale == true) {
                                 Text(
-                                    text = "Cached (stale)",
+                                    text = "Cached",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = semantics.tle
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -202,14 +200,18 @@ fun WorkspaceScreen(
                     if (state.detail?.hasPythonJudge == true) {
                         when {
                             state.isRunnerReady -> StatusDotPill(
-                                label = "Py Ready",
-                                dotColor = semantics.ac,
+                                label = "Py 3.13",
+                                dotColor = semantics.easyDot,
+                                textColor = semantics.easyText,
+                                containerColor = semantics.easyContainer,
                                 modifier = Modifier.padding(end = 4.dp)
                             )
 
                             state.isRunnerWarming -> StatusDotPill(
                                 label = "Warming",
-                                dotColor = semantics.tle,
+                                dotColor = semantics.streakAccent,
+                                textColor = semantics.streakText,
+                                containerColor = semantics.streakContainer,
                                 modifier = Modifier.padding(end = 4.dp)
                             )
                         }
@@ -240,7 +242,7 @@ fun WorkspaceScreen(
                                 "Bookmark problem"
                             },
                             tint = if (state.progress.isBookmarked) {
-                                MaterialTheme.colorScheme.primary
+                                MaterialTheme.colorScheme.onSurface
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             }
@@ -248,7 +250,7 @@ fun WorkspaceScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MaterialTheme.colorScheme.background
                 )
             )
         }
@@ -258,26 +260,20 @@ fun WorkspaceScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            PrimaryTabRow(
-                selectedTabIndex = pagerState.currentPage,
-                containerColor = MaterialTheme.colorScheme.surface
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                val tabs = listOf("Problem", "Code", "Output")
-                tabs.forEachIndexed { idx, label ->
-                    Tab(
-                        selected = pagerState.currentPage == idx,
-                        onClick = {
-                            scope.launch { pagerState.animateScrollToPage(idx) }
-                        },
-                        text = {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
-                    )
-                }
+                MonochromeSegmentedControl(
+                    options = listOf("Problem", "Code", "Output"),
+                    selectedIndex = pagerState.currentPage,
+                    onSelect = { idx ->
+                        scope.launch { pagerState.animateScrollToPage(idx) }
+                    }
+                )
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             when {
                 state.isLoading && state.detail == null -> {
@@ -289,7 +285,10 @@ fun WorkspaceScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            CircularProgressIndicator()
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                trackColor = MaterialTheme.colorScheme.outlineVariant
+                            )
                             Text(
                                 text = "Loading problem…",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -306,26 +305,30 @@ fun WorkspaceScreen(
                             .padding(24.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text(
-                                text = "Problem unavailable offline",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = state.errorMessage ?: "Check your connection and retry.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Button(
-                                onClick = viewModel::loadProblemAndDraft,
-                                modifier = Modifier.heightIn(min = 48.dp)
+                        AestheticCard {
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Icon(Icons.Outlined.Refresh, contentDescription = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Retry")
+                                Text(
+                                    text = "Problem unavailable offline",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    text = state.errorMessage ?: "Check your connection and retry.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Button(
+                                    onClick = viewModel::loadProblemAndDraft,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Refresh, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Retry")
+                                }
                             }
                         }
                     }
@@ -400,6 +403,7 @@ private fun ProblemTabContent(
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val semantics = LocalSemanticColors.current
 
     Column(
         modifier = Modifier
@@ -407,7 +411,7 @@ private fun ProblemTabContent(
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Metadata badges
         FlowRow(
@@ -421,8 +425,8 @@ private fun ProblemTabContent(
             if (!detail.hasPythonJudge) {
                 PracticeOnlyBadge()
             }
-            detail.optimalTimeComplexity?.let { MetaChip(label = "Time: $it") }
-            detail.optimalSpaceComplexity?.let { MetaChip(label = "Space: $it") }
+            detail.optimalTimeComplexity?.let { MetaChip(label = "Time $it", monospace = true) }
+            detail.optimalSpaceComplexity?.let { MetaChip(label = "Space $it", monospace = true) }
             detail.topics.filter { !it.equals("dataset", ignoreCase = true) }.forEach { topic ->
                 MetaChip(label = topic)
             }
@@ -447,8 +451,8 @@ private fun ProblemTabContent(
             detail.exampleTestCases.forEachIndexed { idx, tc ->
                 AestheticCard {
                     Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -458,40 +462,40 @@ private fun ProblemTabContent(
                             Text(
                                 text = "Example ${idx + 1}",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.onSurface
                             )
-                            TextButton(
+                            Surface(
                                 onClick = {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onTryExample(tc.stdin)
                                 },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                modifier = Modifier.height(30.dp)
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                tonalElevation = 0.dp,
+                                shadowElevation = 0.dp
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.PlayArrow,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = "Try Input",
-                                    style = MaterialTheme.typography.labelMedium
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.PlayArrow,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "Try Input",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
                         }
-                        Text(
-                            text = "Input: ${tc.stdin}",
-                            fontFamily = FontFamily.Monospace,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Expected: ${tc.expectedStdout}",
-                            fontFamily = FontFamily.Monospace,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LocalSemanticColors.current.ac
-                        )
+                        MonoCodeBox(label = "INPUT", value = tc.stdin, background = semantics.codeSurface)
+                        MonoCodeBox(label = "EXPECTED", value = tc.expectedStdout, background = semantics.codeSurface)
                     }
                 }
             }
@@ -501,7 +505,7 @@ private fun ProblemTabContent(
         if (detail.constraintsMd.isNotBlank()) {
             SectionHeader("Constraints")
             AestheticCard {
-                Box(modifier = Modifier.padding(14.dp)) {
+                Box(modifier = Modifier.padding(16.dp)) {
                     AsyncMarkdown(content = detail.constraintsMd)
                 }
             }
@@ -516,13 +520,13 @@ private fun ProblemTabContent(
                 detail.hints.take(state.revealedHintsCount).forEachIndexed { idx, hint ->
                     AestheticCard {
                         Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
                                 text = hint.label.ifBlank { "Hint ${idx + 1}" },
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             AsyncMarkdown(content = hint.text)
                         }
@@ -531,7 +535,8 @@ private fun ProblemTabContent(
                 if (state.revealedHintsCount < detail.hints.size) {
                     OutlinedButton(
                         onClick = onRevealHint,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text("Reveal Hint ${state.revealedHintsCount + 1} of ${detail.hints.size}")
@@ -548,7 +553,8 @@ private fun ProblemTabContent(
             } else {
                 OutlinedButton(
                     onClick = onToggleEditorial,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Icon(
@@ -567,7 +573,7 @@ private fun ProblemTabContent(
                         detail.solutions.forEach { sol ->
                             AestheticCard {
                                 Column(
-                                    modifier = Modifier.padding(14.dp),
+                                    modifier = Modifier.padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Row(
@@ -578,14 +584,14 @@ private fun ProblemTabContent(
                                         Text(
                                             text = sol.approach.ifBlank { "Solution" },
                                             style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.primary,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.weight(1f)
                                         )
                                         Row(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            MetaChip(label = sol.language.uppercase())
+                                            MetaChip(label = sol.language.uppercase(), monospace = true)
                                             if (sol.code.isNotBlank()) {
                                                 IconButton(
                                                     onClick = {
@@ -611,7 +617,9 @@ private fun ProblemTabContent(
                                                 sol.timeComplexity?.let { "Time: $it" },
                                                 sol.spaceComplexity?.let { "Space: $it" }
                                             ).joinToString(" · "),
-                                            style = MaterialTheme.typography.bodySmall,
+                                            style = MonoTabularStyle.copy(
+                                                fontSize = MaterialTheme.typography.bodySmall.fontSize
+                                            ),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
@@ -638,11 +646,10 @@ private fun ProblemTabContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 state.similarProblems.forEach { sim ->
-                    AssistChip(
-                        onClick = { onOpenProblem(sim.slug) },
-                        label = {
-                            Text("${sim.title} (${sim.difficulty})")
-                        }
+                    MonochromePillChip(
+                        selected = false,
+                        label = "${sim.title} · ${sim.difficulty}",
+                        onClick = { onOpenProblem(sim.slug) }
                     )
                 }
             }
@@ -654,7 +661,13 @@ private fun ProblemTabContent(
             value = state.notesInput,
             onValueChange = onNotesChanged,
             label = { Text("Approach, edge cases, reminders (Markdown)") },
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(10.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                focusedBorderColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+            ),
             minLines = 3,
             maxLines = 8,
             modifier = Modifier.fillMaxWidth()
@@ -678,7 +691,8 @@ private fun ProblemTabContent(
             OutlinedButton(
                 onClick = onSaveNotes,
                 enabled = state.hasEditedNotes,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text("Save Notes")
@@ -713,13 +727,15 @@ private fun CodeTabContent(
     ) {
         // Editor status header
         Surface(
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -729,8 +745,11 @@ private fun CodeTabContent(
                 ) {
                     Text(
                         text = if (detail.hasPythonJudge) "Python 3.13" else "Scratchpad",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        style = MonoTabularStyle.copy(
+                            fontSize = MaterialTheme.typography.labelMedium.fontSize,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = if (state.isDraftSaved) "· Saved" else "· Saving…",
@@ -739,14 +758,14 @@ private fun CodeTabContent(
                     )
                 }
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (detail.hasPythonJudge) {
-                        FilterChip(
+                        MonochromePillChip(
                             selected = state.useCustomInput,
-                            onClick = { onUseCustomInputChanged(!state.useCustomInput) },
-                            label = { Text("Custom JSON") }
+                            label = "Custom JSON",
+                            onClick = { onUseCustomInputChanged(!state.useCustomInput) }
                         )
                     }
                     IconButton(
@@ -764,8 +783,11 @@ private fun CodeTabContent(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    TextButton(onClick = onResetStarter) {
-                        Text("Reset")
+                    TextButton(
+                        onClick = onResetStarter,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text("Reset", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -773,25 +795,28 @@ private fun CodeTabContent(
 
         if (!detail.hasPythonJudge) {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainer,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Practice only — Run executes your code with custom JSON (no verdict).",
+                        text = "Practice only — Run executes with custom JSON (no verdict).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = onMarkPracticeSolved) {
                         Text(
-                            if (state.progress.status == ProblemStatus.SOLVED) "Solved ✓" else "Mark Solved"
+                            text = if (state.progress.status == ProblemStatus.SOLVED) "Solved ✓" else "Mark Solved",
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -804,11 +829,17 @@ private fun CodeTabContent(
                 onValueChange = onCustomInputChanged,
                 label = { Text("Custom JSON kwargs (e.g. {\"nums\": [1, 2, 3]})") },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(10.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = semanticColors.codeSurface,
+                    unfocusedContainerColor = semanticColors.codeSurface,
+                    focusedBorderColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                ),
                 textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             )
         }
 
@@ -834,8 +865,9 @@ private fun CodeTabContent(
 
         // Run & Submit action bar
         Surface(
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
             tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column {
@@ -843,7 +875,7 @@ private fun CodeTabContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -853,7 +885,8 @@ private fun CodeTabContent(
                             onRun()
                         },
                         enabled = !state.isExecuting,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
@@ -865,24 +898,15 @@ private fun CodeTabContent(
                         )
                     }
                     if (detail.hasPythonJudge) {
-                        Button(
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSubmit()
-                            },
+                        TactileButton(
+                            onClick = onSubmit,
                             enabled = !state.isExecuting,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            )
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                         ) {
                             Icon(Icons.Outlined.Publish, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
-                            Text("Submit")
+                            Text("Submit", style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -900,6 +924,7 @@ private fun OutputTabContent(
     onRunAgain: () -> Unit
 ) {
     val result = state.judgeResult
+    val semantics = LocalSemanticColors.current
 
     Column(
         modifier = Modifier
@@ -907,7 +932,7 @@ private fun OutputTabContent(
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (state.isExecuting) {
             AestheticCard {
@@ -919,7 +944,11 @@ private fun OutputTabContent(
                         text = state.executionProgressText.ifBlank { "Executing Python…" },
                         style = MaterialTheme.typography.titleSmall
                     )
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        trackColor = MaterialTheme.colorScheme.outlineVariant,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
@@ -950,16 +979,18 @@ private fun OutputTabContent(
 
             if (result.error.isNotBlank()) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = LocalSemanticColors.current.re.copy(alpha = 0.1f),
-                    border = BorderStroke(1.dp, LocalSemanticColors.current.re.copy(alpha = 0.4f)),
+                    shape = RoundedCornerShape(14.dp),
+                    color = semantics.reContainer,
+                    border = BorderStroke(1.dp, semantics.re.copy(alpha = 0.35f)),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = result.error,
                         fontFamily = FontFamily.Monospace,
                         style = MaterialTheme.typography.bodySmall,
-                        color = LocalSemanticColors.current.re,
+                        color = semantics.re,
                         modifier = Modifier.padding(14.dp)
                     )
                 }
@@ -981,7 +1012,8 @@ private fun OutputTabContent(
             if (result.verdict == "TLE" || result.verdict == "RE") {
                 OutlinedButton(
                     onClick = onRunAgain,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Outlined.Refresh, contentDescription = null)
@@ -1010,7 +1042,7 @@ private fun OutputTabContent(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1046,84 +1078,62 @@ private fun JudgeSummaryCard(
     result: JudgeResult,
     isCustom: Boolean
 ) {
-    val isAc = !isCustom && result.verdict == "AC"
-    if (isAc) {
-        HeroAccentCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    VerdictBadge(verdict = result.verdict)
-                    Text(
-                        text = "All test cases passed",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    if (result.total > 0) {
-                        Text(
-                            text = "${result.passed} / ${result.total}",
-                            style = MonoTabularStyle.copy(
-                                fontSize = MaterialTheme.typography.titleMedium.fontSize,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = LocalSemanticColors.current.ac
-                        )
-                    }
-                    Text(
-                        text = "${result.runtimeMs} ms",
-                        style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.bodySmall.fontSize),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    } else {
-        AestheticCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+    val semantics = LocalSemanticColors.current
+    AestheticCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (isCustom) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Text(
-                            text = "Custom Run (No Verdict)",
+                            text = "Custom Run · No Verdict",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                         )
                     }
                 } else {
                     VerdictBadge(verdict = result.verdict)
                 }
+                Text(
+                    text = when {
+                        isCustom -> "Executed against custom input"
+                        result.verdict == "AC" -> "All test cases passed"
+                        else -> "Inspect diff below"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
-                Column(horizontalAlignment = Alignment.End) {
-                    if (!isCustom && result.total > 0) {
-                        Text(
-                            text = "${result.passed} / ${result.total} passed",
-                            style = MonoTabularStyle.copy(
-                                fontSize = MaterialTheme.typography.titleSmall.fontSize,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        )
-                    }
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                if (!isCustom && result.total > 0) {
                     Text(
-                        text = "${result.runtimeMs} ms",
-                        style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.bodySmall.fontSize),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "${result.passed}/${result.total}",
+                        style = MonoTabularStyle.copy(
+                            fontSize = MaterialTheme.typography.titleLarge.fontSize,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = if (result.verdict == "AC") semantics.ac else MaterialTheme.colorScheme.onSurface
                     )
                 }
+                Text(
+                    text = "${result.runtimeMs} ms",
+                    style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.bodySmall.fontSize),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -1145,13 +1155,13 @@ private fun CaseResultCard(
     AestheticCard(
         borderColor = when {
             isCustom -> MaterialTheme.colorScheme.outlineVariant
-            caseResult.passed -> semantics.ac.copy(alpha = 0.42f)
-            else -> semantics.wa.copy(alpha = 0.48f)
+            caseResult.passed -> semantics.ac.copy(alpha = 0.35f)
+            else -> semantics.wa.copy(alpha = 0.45f)
         }
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1207,22 +1217,48 @@ private fun CaseResultCard(
                     }
                 }
                 if (caseInput.isNotBlank()) {
-                    MonoDetailLine(label = "Input", value = caseInput)
-                }
-                if (caseResult.actualOutput.isNotBlank() || !isCustom) {
-                    MonoDetailLine(label = "Output", value = caseResult.actualOutput.ifBlank { "(empty)" })
+                    MonoCodeBox(label = "INPUT", value = caseInput, background = semantics.codeSurface)
                 }
                 if (!isCustom && caseResult.expectedOutput.isNotBlank()) {
-                    MonoDetailLine(label = "Expected", value = caseResult.expectedOutput)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        MonoCodeBox(
+                            label = "ACTUAL",
+                            value = caseResult.actualOutput.ifBlank { "(empty)" },
+                            background = semantics.codeSurface,
+                            borderColor = if (!caseResult.passed) {
+                                semantics.wa.copy(alpha = 0.4f)
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        MonoCodeBox(
+                            label = "EXPECTED",
+                            value = caseResult.expectedOutput,
+                            background = semantics.codeSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                } else if (caseResult.actualOutput.isNotBlank() || !isCustom) {
+                    MonoCodeBox(
+                        label = "OUTPUT",
+                        value = caseResult.actualOutput.ifBlank { "(empty)" },
+                        background = semantics.codeSurface
+                    )
                 }
                 if (caseResult.stdout.isNotBlank()) {
-                    MonoDetailLine(label = "Stdout", value = caseResult.stdout)
+                    MonoCodeBox(label = "STDOUT", value = caseResult.stdout, background = semantics.codeSurface)
                 }
                 if (caseResult.error.isNotBlank()) {
-                    MonoDetailLine(
-                        label = "Error",
+                    MonoCodeBox(
+                        label = "ERROR",
                         value = caseResult.error,
-                        isError = true
+                        background = semantics.reContainer,
+                        borderColor = semantics.re.copy(alpha = 0.35f),
+                        textColor = semantics.re
                     )
                 }
             }
@@ -1237,48 +1273,88 @@ private fun FsrsReviewBar(
     onRate: (FsrsRating) -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
-    AestheticCard(borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)) {
+    val semantics = LocalSemanticColors.current
+    AestheticCard {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = "Schedule Spaced Repetition (FSRS-5)",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Spaced Repetition",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        text = "FSRS-5",
+                        style = MonoTabularStyle.copy(
+                            fontSize = MaterialTheme.typography.labelSmall.fontSize,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
             if (ratedMessage != null) {
                 Text(
                     text = ratedMessage,
                     style = MaterialTheme.typography.bodySmall,
-                    color = LocalSemanticColors.current.ac
+                    color = semantics.easyText
                 )
             }
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FsrsRating.entries.forEach { rating ->
                     val days = previewDays[rating] ?: 1
-                    OutlinedButton(
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onRate(rating)
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.heightIn(min = 48.dp)
+                    val (bg, fg) = when (rating) {
+                        FsrsRating.AGAIN -> semantics.waContainer to semantics.wa
+                        FsrsRating.HARD -> semantics.tleContainer to semantics.tle
+                        FsrsRating.GOOD -> semantics.easyContainer to semantics.easyText
+                        FsrsRating.EASY -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+                    }
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 54.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onRate(rating)
+                            },
+                        shape = RoundedCornerShape(14.dp),
+                        color = bg,
+                        border = BorderStroke(1.dp, fg.copy(alpha = 0.28f)),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
                             Text(
                                 text = rating.label,
-                                style = MaterialTheme.typography.labelLarge
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = fg,
+                                maxLines = 1
                             )
                             Text(
                                 text = "${days}d",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MonoTabularStyle.copy(
+                                    fontSize = MaterialTheme.typography.labelSmall.fontSize
+                                ),
+                                color = fg.copy(alpha = 0.85f)
                             )
                         }
                     }
@@ -1294,13 +1370,10 @@ private fun PracticeOnlyBanner(
     onMarkSolved: () -> Unit,
     onOpenScratchpad: () -> Unit
 ) {
-    AestheticCard(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        borderColor = MaterialTheme.colorScheme.outline
-    ) {
+    AestheticCard {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
                 text = "Practice-only problem",
@@ -1314,14 +1387,15 @@ private fun PracticeOnlyBanner(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = onOpenScratchpad,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Open Scratchpad")
+                    Text("Scratchpad")
                 }
                 Button(
                     onClick = onMarkSolved,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Outlined.CheckCircle, contentDescription = null)
@@ -1335,9 +1409,9 @@ private fun PracticeOnlyBanner(
 
 @Composable
 private fun LockedMockCard(message: String) {
-    AestheticCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+    AestheticCard {
         Row(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1356,27 +1430,37 @@ private fun LockedMockCard(message: String) {
 }
 
 @Composable
-private fun MonoDetailLine(
+private fun MonoCodeBox(
     label: String,
     value: String,
-    isError: Boolean = false
+    background: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+    borderColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.outlineVariant,
+    textColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            shape = RoundedCornerShape(10.dp),
+            color = background,
+            border = BorderStroke(1.dp, borderColor),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
                 text = value,
-                fontFamily = FontFamily.Monospace,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (isError) LocalSemanticColors.current.re else MaterialTheme.colorScheme.onSurface,
+                style = MonoTabularStyle.copy(
+                    fontSize = MaterialTheme.typography.bodySmall.fontSize
+                ),
+                color = textColor,
                 modifier = Modifier.padding(10.dp)
             )
         }
@@ -1394,16 +1478,26 @@ private fun SectionHeader(title: String) {
 }
 
 @Composable
-private fun MetaChip(label: String) {
+private fun MetaChip(
+    label: String,
+    monospace: Boolean = false
+) {
     Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = if (monospace) {
+                MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelMedium.fontSize)
+            } else {
+                MaterialTheme.typography.labelMedium
+            },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
 }

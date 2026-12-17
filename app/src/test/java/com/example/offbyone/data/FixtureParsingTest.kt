@@ -8,6 +8,7 @@ import com.example.offbyone.core.network.NetworkModule
 import com.example.offbyone.core.network.ParsonsDto
 import com.example.offbyone.core.network.PatternSprintDto
 import com.example.offbyone.core.network.ProblemDetailDto
+import com.example.offbyone.core.network.RandomProblemsResponseDto
 import com.example.offbyone.core.network.RoadmapDto
 import com.example.offbyone.data.repository.filterVisibleTopics
 import com.example.offbyone.data.repository.normalizeComplexity
@@ -108,5 +109,16 @@ class FixtureParsingTest {
         )
         assertFalse(unjudged.hasPythonJudge)
         assertFalse("dataset" in filterVisibleTopics(unjudged.topics))
+    }
+
+    @Test
+    fun `parses random endpoint fixture`() {
+        val random = json.decodeFromString<RandomProblemsResponseDto>(readFixture("random.json"))
+        assertEquals(3031, random.totalAvailable)
+        assertEquals(2, random.returned)
+        assertEquals(2, random.problems.size)
+        assertEquals("/data/problems/array-contains-duplicate.json", random.problems[0].detailPath)
+        assertTrue(random.problems[0].hasPythonJudge)
+        assertFalse(random.problems[1].hasPythonJudge)
     }
 }

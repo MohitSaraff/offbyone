@@ -82,7 +82,29 @@ data class RoadmapModuleEntity(
     val orderIndex: Int,
     val conceptCardMd: String,
     val keyTemplatesMd: String,
-    val problemSlugsJson: String
+    val problemSlugsJson: String,
+    @ColumnInfo(defaultValue = "8")
+    val batchSize: Int = 8,
+    @ColumnInfo(defaultValue = "0")
+    val totalProblemCount: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val hasMoreProblems: Boolean = false
+)
+
+@Entity(
+    tableName = "roadmap_topic_sessions",
+    primaryKeys = ["roadmapId", "moduleId"]
+)
+data class RoadmapTopicSessionEntity(
+    val roadmapId: String,
+    val moduleId: String,
+    val pattern: String,
+    val audience: String,
+    val seed: String,
+    val nextOffset: Int,
+    val extraSlugsJson: String,
+    val hasMore: Boolean,
+    val updatedAt: Long
 )
 
 @Entity(tableName = "pattern_drills")
