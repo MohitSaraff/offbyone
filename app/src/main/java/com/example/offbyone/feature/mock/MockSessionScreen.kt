@@ -19,16 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.RadioButtonChecked
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.CircularProgressIndicator
+import com.example.offbyone.core.ui.components.AppIcons
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -101,7 +93,7 @@ fun MockSessionScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = AppIcons.ArrowBack,
                             contentDescription = "Navigate back"
                         )
                     }
@@ -137,7 +129,7 @@ fun MockSessionScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Timer,
+                                    imageVector = AppIcons.Timer,
                                     contentDescription = "Remaining mock time",
                                     modifier = Modifier.size(15.dp),
                                     tint = if (urgent) semantics.wa else MaterialTheme.colorScheme.primary
@@ -346,7 +338,7 @@ fun MockSessionScreen(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = Icons.Outlined.EmojiEvents,
+                                            imageVector = AppIcons.EmojiEvents,
                                             contentDescription = null,
                                             tint = Color.White,
                                             modifier = Modifier.size(26.dp)
@@ -369,7 +361,7 @@ fun MockSessionScreen(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = Icons.Outlined.Lock,
+                                            imageVector = AppIcons.Lock,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                             modifier = Modifier.size(18.dp)
@@ -412,7 +404,7 @@ fun MockSessionScreen(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Outlined.CheckCircle,
+                                                imageVector = AppIcons.CheckCircle,
                                                 contentDescription = "Solved",
                                                 tint = semantics.mintSuccess,
                                                 modifier = Modifier.size(20.dp)
@@ -427,7 +419,7 @@ fun MockSessionScreen(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Outlined.RadioButtonChecked,
+                                                imageVector = AppIcons.RadioButtonChecked,
                                                 contentDescription = "Attempted",
                                                 tint = semantics.streakAccent,
                                                 modifier = Modifier.size(20.dp)
@@ -474,7 +466,7 @@ fun MockSessionScreen(
                                 }
 
                                 Icon(
-                                    imageVector = Icons.Outlined.PlayArrow,
+                                    imageVector = AppIcons.PlayArrow,
                                     contentDescription = "Solve problem",
                                     tint = MaterialTheme.colorScheme.primary
                                 )
@@ -487,7 +479,7 @@ fun MockSessionScreen(
                             onClick = viewModel::finishMockNow,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Outlined.Flag, contentDescription = null)
+                            Icon(AppIcons.Flag, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = "Finish Mock & View Scorecard",

@@ -1,8 +1,5 @@
 package com.example.offbyone.feature.learn
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -24,20 +21,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.CloudDone
-import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -58,42 +46,41 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.offbyone.core.ui.components.AestheticCard
+import com.example.offbyone.core.ui.components.AppIcons
 import com.example.offbyone.core.ui.components.AsyncMarkdown
 import com.example.offbyone.core.ui.components.DifficultyBadge
 import com.example.offbyone.core.ui.components.GamifiedHeroBannerCard
+import com.example.offbyone.core.ui.components.HeuristicDisclaimerRow
 import com.example.offbyone.core.ui.components.MonochromePillChip
-import com.example.offbyone.core.ui.components.PracticeOnlyBadge
+import com.example.offbyone.core.ui.components.SectionHeaderRow
 import com.example.offbyone.core.ui.components.StatusDotPill
 import com.example.offbyone.core.ui.components.TactileButton
 import com.example.offbyone.core.ui.theme.LocalSemanticColors
 import com.example.offbyone.core.ui.theme.MonoTabularStyle
-import com.example.offbyone.domain.model.ModuleDownloadProgress
+import com.example.offbyone.domain.model.HardSetProblem
 import com.example.offbyone.domain.model.ProblemStatus
 import com.example.offbyone.domain.model.ProblemSummary
-import com.example.offbyone.domain.model.RoadmapModule
+import com.example.offbyone.domain.model.Roadmap
 import com.example.offbyone.domain.model.SyncState
-import com.example.offbyone.domain.model.UserProgress
+import com.example.offbyone.domain.model.TopicRoadmap
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LearnScreen(
     contentPadding: PaddingValues,
-    onOpenProblem: (String) -> Unit,
+    onOpenProblem: (String, Int?) -> Unit,
     viewModel: LearnViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     val semantics = LocalSemanticColors.current
-    val isRefreshing = state.syncState is SyncState.Syncing
+    val isRefreshing = (state.mode == LearnMode.TOPIC_TRACKS && state.isTopicLoading && state.topicRoadmap != null) ||
+        state.syncState is SyncState.Syncing
 
     Scaffold(
         contentWindowInsets = WindowInsets(0.dp),
@@ -101,17 +88,27 @@ fun LearnScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = "Learn",
-                        style = MaterialTheme.typography.headlineSmall
-                    )
-                },
-                actions = {
-                    LearnAudienceToggle(
-                        selectedAudience = state.selectedAudience,
-                        onSelect = viewModel::setAudience,
-                        modifier = Modifier.padding(end = 12.dp)
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Learn",
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+                        Text(
+                            text = if (state.mode == LearnMode.STUDY_PLAN) {
+                                if (state.selectedAudience == "professional") {
+                                    "Pro Interview Sprint · Curated offline plan"
+                                } else {
+                                    "Student DSA Foundations · Curated offline plan"
+                                }
+                            } else {
+                                "${state.availableTopics.size} pattern mastery tracks"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
@@ -121,198 +118,568 @@ fun LearnScreen(
     ) { innerPadding ->
         PullToRefreshBox(
             isRefreshing = isRefreshing,
-            onRefresh = viewModel::refreshCatalog,
+            onRefresh = viewModel::refresh,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = innerPadding.calculateTopPadding())
         ) {
-            val roadmap = state.activeRoadmap
-            when {
-                roadmap == null && state.syncState is SyncState.Syncing -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            CircularProgressIndicator(
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.outlineVariant
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 8.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 24.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item(key = "learn_mode_switcher", contentType = "segmented_control") {
+                    SegmentedLearnModeControl(
+                        mode = state.mode,
+                        onSelectMode = viewModel::setMode
+                    )
+                }
+
+                if (state.mode == LearnMode.STUDY_PLAN) {
+                    item(key = "audience_switcher", contentType = "audience_switcher") {
+                        SegmentedAudiencePlanSwitch(
+                            selectedAudience = state.selectedAudience,
+                            onSelectAudience = viewModel::setAudience
+                        )
+                    }
+
+                    val activeRoadmap = state.activeRoadmap
+                    if (activeRoadmap == null) {
+                        item(key = "study_plan_empty", contentType = "empty_plan") {
+                            AestheticCard {
+                                Column(
+                                    modifier = Modifier.padding(20.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.MenuBook,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(32.dp)
+                                    )
+                                    Text(
+                                        text = if (state.syncState is SyncState.Syncing) {
+                                            "Downloading Study Plans…"
+                                        } else {
+                                            "Sync Offline Catalog for Study Plans"
+                                        },
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    Text(
+                                        text = "Student & Pro study plans include 16 curated modules with concept cards and offline problem batches.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    TactileButton(onClick = viewModel::refresh) {
+                                        Icon(AppIcons.Refresh, contentDescription = null)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Sync Study Plans", style = MaterialTheme.typography.labelLarge)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        item(key = "study_plan_hero", contentType = "study_plan_hero") {
+                            StudyPlanHeroCard(
+                                roadmap = activeRoadmap,
+                                solvedCount = state.studyPlanSolvedCount,
+                                totalCount = state.studyPlanTotalCount
                             )
-                            Text(
-                                text = "Syncing learning roadmaps…",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+
+                        itemsIndexed(
+                            items = state.studyPlanModules,
+                            key = { _, ui -> "${activeRoadmap.id}_${ui.module.moduleId}" },
+                            contentType = { _, _ -> "study_plan_module" }
+                        ) { idx, moduleUi ->
+                            val isExpanded = state.expandedModuleId == moduleUi.module.moduleId
+                            val showConcept = state.expandedConceptModuleId == moduleUi.module.moduleId
+                            StudyPlanModuleCard(
+                                index = idx + 1,
+                                roadmapId = activeRoadmap.id,
+                                moduleUi = moduleUi,
+                                isExpanded = isExpanded,
+                                showConcept = showConcept,
+                                problemsBySlug = state.problemsBySlug,
+                                progressBySlug = state.progressBySlug,
+                                cachedSlugs = state.cachedSlugs,
+                                onToggleExpand = {
+                                    viewModel.toggleModule(activeRoadmap.id, moduleUi.module)
+                                },
+                                onToggleConcept = {
+                                    viewModel.toggleConceptCard(moduleUi.module.moduleId)
+                                },
+                                onOpenProblem = { slug, apiId ->
+                                    onOpenProblem(slug, apiId)
+                                },
+                                onLoadMore = {
+                                    viewModel.loadMoreModuleProblems(activeRoadmap.id, moduleUi.module.moduleId)
+                                },
+                                onDownloadOffline = {
+                                    viewModel.downloadModuleOffline(activeRoadmap.id, moduleUi.module.moduleId)
+                                }
                             )
                         }
                     }
-                }
-
-                roadmap == null -> {
-                    val errorMsg = (state.syncState as? SyncState.Error)?.message
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AestheticCard {
-                            Column(
-                                modifier = Modifier.padding(20.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                } else {
+                    // Topic Tracks Mode (Dynamic 4-Stage Mastery per Pattern + Offline Fallback)
+                    if (state.availableTopics.isNotEmpty()) {
+                        item(key = "pattern_strip", contentType = "pattern_strip") {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                contentPadding = PaddingValues(end = 4.dp)
                             ) {
-                                Text(
-                                    text = if (errorMsg != null) "Offline — No Roadmaps Cached" else "No roadmaps available",
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Text(
-                                    text = errorMsg ?: "Sync with the catalog to download structured pattern roadmaps.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                TactileButton(onClick = viewModel::refreshCatalog) {
-                                    Icon(Icons.Outlined.Refresh, contentDescription = null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Sync Catalog", style = MaterialTheme.typography.labelLarge)
+                                items(
+                                    items = state.availableTopics,
+                                    key = { it.id },
+                                    contentType = { "topic_chip" }
+                                ) { topic ->
+                                    MonochromePillChip(
+                                        selected = topic.id == state.selectedTopicId,
+                                        label = topic.label,
+                                        onClick = { viewModel.selectTopic(topic.id) }
+                                    )
+                                }
+                            }
+                        }
+                    } else if (state.manifestError != null) {
+                        item(key = "manifest_err", contentType = "inline_error") {
+                            AestheticCard(borderColor = semantics.mediumDot.copy(alpha = 0.45f)) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Taxonomy offline: ${state.manifestError}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = semantics.mediumText,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(onClick = viewModel::refresh) {
+                                        Text("Retry", color = MaterialTheme.colorScheme.primary)
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                else -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = 8.dp,
-                            bottom = contentPadding.calculateBottomPadding() + 20.dp
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        if (state.syncState is SyncState.Error) {
-                            item(key = "offline_banner") {
-                                AestheticCard {
+                    when {
+                        state.isTopicLoading && state.topicRoadmap == null -> {
+                            item(key = "topic_loading", contentType = "loading") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 48.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        trackColor = MaterialTheme.colorScheme.outlineVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        state.isOfflineTopicFallback && state.topicRoadmap == null -> {
+                            item(key = "offline_topic_banner", contentType = "offline_banner") {
+                                AestheticCard(borderColor = semantics.mediumDot.copy(alpha = 0.45f)) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        StatusDotPill(
-                                            label = "Offline · cached roadmap",
-                                            dotColor = semantics.streakAccent
+                                        Text(
+                                            text = "Offline cached problems for topic (${state.topicError ?: "No network"})",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = semantics.mediumText,
+                                            modifier = Modifier.weight(1f)
                                         )
-                                        TextButton(onClick = viewModel::refreshCatalog) {
+                                        TextButton(onClick = viewModel::refresh) {
                                             Text("Retry", color = MaterialTheme.colorScheme.primary)
                                         }
                                     }
                                 }
                             }
+
+                            itemsIndexed(
+                                items = state.offlineFallbackProblems,
+                                key = { _, p -> "offline_topic_${p.slug}" },
+                                contentType = { _, _ -> "problem_row" }
+                            ) { idx, problem ->
+                                val isSolved = state.progressBySlug[problem.slug]?.status == ProblemStatus.SOLVED ||
+                                    (problem.effectiveApiId != null && problem.effectiveApiId in state.solvedApiIds)
+                                RoadmapProblemIdRow(
+                                    orderIndex = idx + 1,
+                                    apiId = problem.effectiveApiId ?: problem.id,
+                                    summary = problem,
+                                    isSolved = isSolved,
+                                    cachedSlugs = state.cachedSlugs,
+                                    onClick = { onOpenProblem(problem.slug, problem.effectiveApiId) }
+                                )
+                            }
                         }
 
-                        item(key = "roadmap_header") {
-                            RoadmapHeaderCard(
-                                title = roadmap.title,
-                                description = roadmap.description,
-                                solvedCount = state.roadmapSolvedCount,
-                                totalCount = state.roadmapTotalCount
-                            )
+                        state.topicError != null && state.topicRoadmap == null -> {
+                            item(key = "topic_error", contentType = "error_card") {
+                                AestheticCard(borderColor = semantics.hardDot.copy(alpha = 0.45f)) {
+                                    Column(
+                                        modifier = Modifier.padding(20.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = AppIcons.CloudOff,
+                                            contentDescription = null,
+                                            tint = semantics.hardText,
+                                            modifier = Modifier.size(32.dp)
+                                        )
+                                        Text(
+                                            text = "Unable to load topic track",
+                                            style = MaterialTheme.typography.titleMedium
+                                        )
+                                        Text(
+                                            text = state.topicError ?: "Check your connection or use Study Plan offline.",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            OutlinedButton(
+                                                onClick = { viewModel.setMode(LearnMode.STUDY_PLAN) },
+                                                shape = RoundedCornerShape(14.dp)
+                                            ) {
+                                                Text("Open Study Plan")
+                                            }
+                                            TactileButton(onClick = viewModel::refresh) {
+                                                Icon(AppIcons.Refresh, contentDescription = null)
+                                                Spacer(Modifier.width(6.dp))
+                                                Text("Retry", style = MaterialTheme.typography.labelLarge)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
 
-                        roadmap.modules.forEach { module ->
-                            val key = module.roadmapId to module.moduleId
-                            val isExpanded = key in state.expandedModuleKeys
-                            val isConceptExpanded = key in state.expandedConceptKeys
-                            val displaySlugs = state.moduleDisplaySlugsByKey[key] ?: module.problemSlugs
-                            val stats = state.moduleStatsByKey[key] ?: ModuleProgressStats(
-                                totalCount = displaySlugs.size,
-                                batchSize = module.batchSize,
-                                totalProblemCount = module.totalProblemCount,
-                                hasMoreProblems = module.hasMoreProblems
-                            )
+                        state.topicRoadmap != null -> {
+                            val roadmap = state.topicRoadmap!!
 
-                            item(
-                                key = "mod_header_${module.roadmapId}_${module.moduleId}",
-                                contentType = "module_header"
-                            ) {
-                                RoadmapModuleHeaderCard(
-                                    module = module,
-                                    stats = stats,
-                                    isExpanded = isExpanded,
-                                    isConceptExpanded = isConceptExpanded,
-                                    downloadProgress = state.downloadsByKey[key],
-                                    onToggleExpand = {
-                                        viewModel.toggleModuleExpanded(module.roadmapId, module.moduleId)
-                                    },
-                                    onToggleConcept = {
-                                        viewModel.toggleConceptExpanded(module.roadmapId, module.moduleId)
-                                    },
-                                    onDownloadOffline = {
-                                        viewModel.downloadModuleOffline(module.roadmapId, module.moduleId)
-                                    },
-                                    onRetryDetails = {
-                                        viewModel.retryModuleDetails(module.roadmapId, module.moduleId)
-                                    },
-                                    onCopyTemplate = { templateText ->
-                                        val cm = context.getSystemService(ClipboardManager::class.java)
-                                        cm?.setPrimaryClip(ClipData.newPlainText("Code Template", templateText))
-                                        Toast.makeText(context, "Template copied to clipboard", Toast.LENGTH_SHORT).show()
+                            item(key = "topic_hero", contentType = "topic_hero") {
+                                TopicRoadmapHeroCard(roadmap = roadmap)
+                            }
+
+                            item(key = "stage_core_header", contentType = "stage_header") {
+                                SectionHeaderRow(
+                                    title = "1. ${roadmap.learnCore.title}",
+                                    trailing = "${roadmap.learnCore.completed}/${roadmap.learnCore.total} solved"
+                                )
+                            }
+
+                            if (roadmap.learnCore.guidanceMd.isNotBlank() || roadmap.learnCore.keyTemplatesMd.isNotBlank()) {
+                                item(key = "core_guidance", contentType = "guidance") {
+                                    AestheticCard {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 48.dp)
+                                                    .clickable(onClick = viewModel::toggleGuidance),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Row(
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Icon(
+                                                        imageVector = AppIcons.MenuBook,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Text(
+                                                        text = "Core Concept & Templates",
+                                                        style = MaterialTheme.typography.titleSmall
+                                                    )
+                                                }
+                                                Icon(
+                                                    imageVector = if (state.showGuidance) {
+                                                        AppIcons.ExpandLess
+                                                    } else {
+                                                        AppIcons.ExpandMore
+                                                    },
+                                                    contentDescription = if (state.showGuidance) "Collapse guidance" else "Expand guidance",
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            AnimatedVisibility(visible = state.showGuidance) {
+                                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                                    if (roadmap.learnCore.guidanceMd.isNotBlank()) {
+                                                        AsyncMarkdown(content = roadmap.learnCore.guidanceMd)
+                                                    }
+                                                    if (roadmap.learnCore.keyTemplatesMd.isNotBlank()) {
+                                                        AsyncMarkdown(content = roadmap.learnCore.keyTemplatesMd)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            itemsIndexed(
+                                items = roadmap.learnCore.problemIds,
+                                key = { idx, id -> "core_${roadmap.topicId}_${idx}_$id" },
+                                contentType = { _, _ -> "problem_row" }
+                            ) { idx, apiId ->
+                                RoadmapProblemIdRow(
+                                    orderIndex = idx + 1,
+                                    apiId = apiId,
+                                    summary = state.problemsByApiId[apiId],
+                                    isSolved = apiId in state.solvedApiIds,
+                                    cachedSlugs = state.cachedSlugs,
+                                    onClick = {
+                                        val summary = state.problemsByApiId[apiId]
+                                        onOpenProblem(summary?.slug.orEmpty(), apiId)
                                     }
                                 )
                             }
 
-                            if (isExpanded) {
-                                if (displaySlugs.isEmpty()) {
-                                    item(
-                                        key = "mod_empty_${module.roadmapId}_${module.moduleId}",
-                                        contentType = "module_empty"
-                                    ) {
-                                        AestheticCard(modifier = Modifier.padding(start = 10.dp)) {
-                                            Text(
-                                                text = "No problems in this module yet.",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.padding(14.dp)
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    itemsIndexed(
-                                        items = displaySlugs,
-                                        key = { idx, slug -> "mod_prob_${module.roadmapId}_${module.moduleId}_${idx}_$slug" },
-                                        contentType = { _, _ -> "module_problem_row" }
-                                    ) { idx, slug ->
-                                        ModuleProblemRow(
-                                            orderIndex = idx + 1,
-                                            slug = slug,
-                                            summary = state.problemsBySlug[slug],
-                                            progress = state.progressBySlug[slug],
-                                            isCached = slug in state.cachedSlugs,
-                                            onClick = { onOpenProblem(slug) },
-                                            modifier = Modifier.padding(start = 10.dp)
+                            item(key = "stage_medium_header", contentType = "stage_header") {
+                                SectionHeaderRow(
+                                    title = "2. ${roadmap.practiceMedium.title}",
+                                    trailing = "${roadmap.practiceMedium.completed}/${roadmap.practiceMedium.total} solved"
+                                )
+                            }
+
+                            if (state.practiceMediumIds.isEmpty()) {
+                                item(key = "medium_empty", contentType = "empty_stage") {
+                                    AestheticCard {
+                                        Text(
+                                            text = "No medium practice problems listed for this topic.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(14.dp)
                                         )
                                     }
                                 }
+                            } else {
+                                itemsIndexed(
+                                    items = state.practiceMediumIds,
+                                    key = { idx, id -> "med_${roadmap.topicId}_${idx}_$id" },
+                                    contentType = { _, _ -> "problem_row" }
+                                ) { idx, apiId ->
+                                    RoadmapProblemIdRow(
+                                        orderIndex = idx + 1,
+                                        apiId = apiId,
+                                        summary = state.problemsByApiId[apiId],
+                                        isSolved = apiId in state.solvedApiIds,
+                                        cachedSlugs = state.cachedSlugs,
+                                        onClick = {
+                                            val summary = state.problemsByApiId[apiId]
+                                            onOpenProblem(summary?.slug.orEmpty(), apiId)
+                                        }
+                                    )
+                                }
+                            }
 
-                                // Topic-Batch Footer: strictly completion-gated "Load 8 more" + error / exhausted state
-                                if (stats.canLoadMore || stats.isLoadingMore || stats.loadMoreError != null || stats.isExhausted) {
-                                    item(
-                                        key = "mod_footer_${module.roadmapId}_${module.moduleId}",
-                                        contentType = "module_batch_footer"
+                            if (state.mediumLoadError != null) {
+                                item(key = "med_load_error", contentType = "inline_error") {
+                                    AestheticCard(borderColor = semantics.hardDot.copy(alpha = 0.45f)) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = state.mediumLoadError ?: "Failed to load more",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = semantics.hardText,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            TextButton(onClick = viewModel::loadMorePracticeMedium) {
+                                                Text("Retry", color = MaterialTheme.colorScheme.primary)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (state.practiceMediumNextOffset != null) {
+                                item(key = "med_load_more", contentType = "load_more") {
+                                    OutlinedButton(
+                                        onClick = viewModel::loadMorePracticeMedium,
+                                        enabled = !state.isLoadingMoreMedium,
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
                                     ) {
-                                        ModuleBatchFooter(
-                                            stats = stats,
-                                            onLoadMore = {
-                                                viewModel.loadMoreForModule(module.roadmapId, module.moduleId)
-                                            },
-                                            modifier = Modifier.padding(start = 10.dp)
+                                        if (state.isLoadingMoreMedium) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(16.dp),
+                                                strokeWidth = 2.dp
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Loading more Medium…")
+                                        } else {
+                                            Text("Load More Medium (${state.practiceMediumIds.size}/${roadmap.practiceMedium.total})")
+                                        }
+                                    }
+                                }
+                            }
+
+                            item(key = "stage_hard_header", contentType = "stage_header") {
+                                SectionHeaderRow(
+                                    title = "3. ${roadmap.hardGauntlet.title}",
+                                    trailing = if (roadmap.hardGauntlet.unlocked) {
+                                        "${roadmap.hardGauntlet.completed}/${roadmap.hardGauntlet.total} solved"
+                                    } else {
+                                        "Locked"
+                                    }
+                                )
+                            }
+
+                            if (!roadmap.hardGauntlet.unlocked) {
+                                item(key = "hard_locked_card", contentType = "locked_card") {
+                                    LockedStageCard(
+                                        title = "Complete ${roadmap.learnCore.title} to unlock Hard Gauntlet",
+                                        subtitle = "${roadmap.learnCore.completed}/${roadmap.learnCore.total} Core solved · ${roadmap.hardGauntlet.remainingCount} Hard waiting",
+                                        errorMessage = state.hardSetError,
+                                        isChecking = state.isHardSetLoading,
+                                        onCheckGate = { viewModel.checkOrLoadHardSet("hard") }
+                                    )
+                                }
+                            } else {
+                                if (state.isHardSetLoading && state.hardSetProblems.isEmpty()) {
+                                    item(key = "hard_loading", contentType = "loading") {
+                                        LinearProgressIndicator(
+                                            color = MaterialTheme.colorScheme.primary,
+                                            trackColor = MaterialTheme.colorScheme.outlineVariant,
+                                            modifier = Modifier.fillMaxWidth()
                                         )
+                                    }
+                                }
+                                items(
+                                    items = state.hardSetProblems,
+                                    key = { "hard_${roadmap.topicId}_${it.id}" },
+                                    contentType = { "hard_problem" }
+                                ) { problem ->
+                                    HardSetProblemCard(
+                                        problem = problem,
+                                        isSolved = problem.id in state.solvedApiIds,
+                                        onClick = { onOpenProblem(problem.slug, problem.id) }
+                                    )
+                                }
+                                if (state.hardSetPage?.nextOffset != null) {
+                                    item(key = "hard_load_more", contentType = "load_more") {
+                                        OutlinedButton(
+                                            onClick = { viewModel.loadMoreHardSet("hard") },
+                                            enabled = !state.isLoadingMoreHard,
+                                            shape = RoundedCornerShape(14.dp),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                        ) {
+                                            Text(
+                                                if (state.isLoadingMoreHard) "Loading Hard Gauntlet…"
+                                                else "Load More Hard (${state.hardSetProblems.size}/${state.hardSetPage?.totalAvailable ?: roadmap.hardGauntlet.total})"
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            item(key = "stage_boss_header", contentType = "stage_header") {
+                                SectionHeaderRow(
+                                    title = "4. ${roadmap.bossMix.title}",
+                                    trailing = if (roadmap.bossMix.unlocked) {
+                                        "${roadmap.bossMix.completed}/${roadmap.bossMix.total} solved"
+                                    } else {
+                                        "Locked"
+                                    }
+                                )
+                            }
+
+                            if (!roadmap.bossMix.unlocked) {
+                                item(key = "boss_locked_card", contentType = "locked_card") {
+                                    val pairText = if (roadmap.bossMix.patterns.isNotEmpty()) {
+                                        "Linked patterns: ${roadmap.bossMix.patterns.joinToString(" + ")}"
+                                    } else {
+                                        "Multi-pattern Hard synthesis"
+                                    }
+                                    LockedStageCard(
+                                        title = "Solve Core + Hard Gauntlet to unlock Boss Mix",
+                                        subtitle = "$pairText · ${roadmap.bossMix.remainingCount} Boss problems",
+                                        errorMessage = state.bossSetError,
+                                        isChecking = state.isBossSetLoading,
+                                        onCheckGate = { viewModel.checkOrLoadHardSet("boss") }
+                                    )
+                                }
+                            } else {
+                                if (state.bossSetProblems.isNotEmpty()) {
+                                    item(key = "boss_heuristic_note", contentType = "disclaimer") {
+                                        HeuristicDisclaimerRow(
+                                            text = "Twist tags, targets, and frequency are build-time heuristics."
+                                        )
+                                    }
+                                }
+                                if (state.isBossSetLoading && state.bossSetProblems.isEmpty()) {
+                                    item(key = "boss_loading", contentType = "loading") {
+                                        LinearProgressIndicator(
+                                            color = MaterialTheme.colorScheme.primary,
+                                            trackColor = MaterialTheme.colorScheme.outlineVariant,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                }
+                                items(
+                                    items = state.bossSetProblems,
+                                    key = { "boss_${roadmap.topicId}_${it.id}" },
+                                    contentType = { "hard_problem" }
+                                ) { problem ->
+                                    HardSetProblemCard(
+                                        problem = problem,
+                                        isSolved = problem.id in state.solvedApiIds,
+                                        onClick = { onOpenProblem(problem.slug, problem.id) }
+                                    )
+                                }
+                                if (state.bossSetPage?.nextOffset != null) {
+                                    item(key = "boss_load_more", contentType = "load_more") {
+                                        OutlinedButton(
+                                            onClick = { viewModel.loadMoreHardSet("boss") },
+                                            enabled = !state.isLoadingMoreBoss,
+                                            shape = RoundedCornerShape(14.dp),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                        ) {
+                                            Text(
+                                                if (state.isLoadingMoreBoss) "Loading Boss Mix…"
+                                                else "Load More Boss (${state.bossSetProblems.size}/${state.bossSetPage?.totalAvailable ?: roadmap.bossMix.total})"
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -325,45 +692,119 @@ fun LearnScreen(
 }
 
 @Composable
-private fun LearnAudienceToggle(
-    selectedAudience: String,
-    onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier
+private fun SegmentedLearnModeControl(
+    mode: LearnMode,
+    onSelectMode: (LearnMode) -> Unit
 ) {
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(999.dp),
+        shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         tonalElevation = 0.dp,
-        shadowElevation = 0.dp
+        shadowElevation = 0.dp,
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+            modifier = Modifier.padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            listOf("student" to "Student", "professional" to "Pro").forEach { (value, label) ->
-                val selected = selectedAudience == value
+            listOf(
+                LearnMode.STUDY_PLAN to "Study Plan",
+                LearnMode.TOPIC_TRACKS to "Topic Tracks"
+            ).forEach { (itemMode, label) ->
+                val selected = mode == itemMode
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (selected) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent,
+                    border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .clickable { onSelect(value) }
+                        .weight(1f)
+                        .heightIn(min = 40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onSelectMode(itemMode) }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                            ),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SegmentedAudiencePlanSwitch(
+    selectedAudience: String,
+    onSelectAudience: (String) -> Unit
+) {
+    val isPro = selectedAudience.equals("professional", ignoreCase = true) ||
+        selectedAudience.equals("pro", ignoreCase = true)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        listOf(
+            Triple("student", "Student Plan", "DSA Foundations"),
+            Triple("professional", "Pro Sprint", "Interview Intensive")
+        ).forEach { (audienceKey, title, subtitle) ->
+            val selected = if (audienceKey == "professional") isPro else !isPro
+            Surface(
+                onClick = { onSelectAudience(audienceKey) },
+                shape = RoundedCornerShape(14.dp),
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                },
+                border = BorderStroke(
+                    1.dp,
+                    if (selected) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    }
+                ),
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 56.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                        ),
+                        text = title,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = if (selected) {
-                            MaterialTheme.colorScheme.onPrimary
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -372,18 +813,352 @@ private fun LearnAudienceToggle(
 }
 
 @Composable
-private fun RoadmapHeaderCard(
-    title: String,
-    description: String,
+private fun StudyPlanHeroCard(
+    roadmap: Roadmap,
     solvedCount: Int,
     totalCount: Int
 ) {
     val semantics = LocalSemanticColors.current
-    val targetFraction = if (totalCount > 0) solvedCount.toFloat() / totalCount else 0f
+    val progress = if (totalCount > 0) (solvedCount.toFloat() / totalCount).coerceIn(0f, 1f) else 0f
+    GamifiedHeroBannerCard {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = roadmap.title,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = Color.White,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color.White.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        text = if (roadmap.audience.equals("professional", ignoreCase = true)) "PRO" else "STUDENT",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            if (roadmap.description.isNotBlank()) {
+                Text(
+                    text = roadmap.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.88f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${roadmap.modules.size} modules",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.9f)
+                )
+                Text(
+                    text = "$solvedCount / $totalCount solved",
+                    style = MonoTabularStyle.copy(
+                        fontSize = MaterialTheme.typography.labelMedium.fontSize,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = Color.White
+                )
+            }
+            LinearProgressIndicator(
+                progress = { progress },
+                color = semantics.mintSuccess,
+                trackColor = Color.White.copy(alpha = 0.22f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape)
+            )
+        }
+    }
+}
+
+@Composable
+private fun StudyPlanModuleCard(
+    index: Int,
+    roadmapId: String,
+    moduleUi: StudyPlanModuleUi,
+    isExpanded: Boolean,
+    showConcept: Boolean,
+    problemsBySlug: Map<String, ProblemSummary>,
+    progressBySlug: Map<String, com.example.offbyone.domain.model.UserProgress>,
+    cachedSlugs: Set<String>,
+    onToggleExpand: () -> Unit,
+    onToggleConcept: () -> Unit,
+    onOpenProblem: (String, Int?) -> Unit,
+    onLoadMore: () -> Unit,
+    onDownloadOffline: () -> Unit
+) {
+    val semantics = LocalSemanticColors.current
+    val module = moduleUi.module
+    val stats = moduleUi.stats
+    val isModuleDone = stats.totalCount > 0 && stats.solvedCount == stats.totalCount
+
+    AestheticCard(
+        borderColor = if (isModuleDone) semantics.easyDot.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 64.dp)
+                    .clickable(onClick = onToggleExpand)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    modifier = Modifier.size(32.dp),
+                    shape = CircleShape,
+                    color = if (isModuleDone) semantics.easyContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (isModuleDone) {
+                            Icon(
+                                imageVector = AppIcons.CheckCircle,
+                                contentDescription = "Module completed",
+                                tint = semantics.easyText,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        } else {
+                            Text(
+                                text = "$index",
+                                style = MonoTabularStyle.copy(
+                                    fontSize = MaterialTheme.typography.labelMedium.fontSize,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = module.title,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${stats.solvedCount}/${stats.totalCount} solved · ${stats.cachedCount}/${stats.totalCount} offline",
+                        style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Icon(
+                    imageVector = if (isExpanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
+                    contentDescription = if (isExpanded) "Collapse module" else "Expand module",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (isExpanded) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (stats.isPrefetchingDetails) {
+                        LinearProgressIndicator(
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.outlineVariant,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (module.conceptCardMd.isNotBlank() || module.keyTemplatesMd.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = onToggleConcept,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 44.dp)
+                            ) {
+                                Icon(AppIcons.MenuBook, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (showConcept) "Hide Notes" else "Notes & Code", maxLines = 1)
+                            }
+                        }
+
+                        val dl = moduleUi.downloadProgress
+                        OutlinedButton(
+                            onClick = onDownloadOffline,
+                            enabled = dl?.isRunning != true,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 44.dp)
+                        ) {
+                            Icon(AppIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = when {
+                                    dl?.isRunning == true -> "${dl.completed}/${dl.total}"
+                                    stats.cachedCount == stats.totalCount && stats.totalCount > 0 -> "Saved Offline"
+                                    else -> "Save Offline"
+                                },
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = showConcept) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (module.conceptCardMd.isNotBlank()) {
+                                AsyncMarkdown(content = module.conceptCardMd)
+                            }
+                            if (module.keyTemplatesMd.isNotBlank()) {
+                                AsyncMarkdown(content = module.keyTemplatesMd)
+                            }
+                        }
+                    }
+
+                    moduleUi.displaySlugs.forEachIndexed { problemIdx, slug ->
+                        val summary = problemsBySlug[slug]
+                        val isSolved = progressBySlug[slug]?.status == ProblemStatus.SOLVED
+                        val isCached = slug in cachedSlugs
+                        Surface(
+                            onClick = { onOpenProblem(slug, summary?.effectiveApiId) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSolved) semantics.easyDot.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            tonalElevation = 0.dp,
+                            shadowElevation = 0.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = "${problemIdx + 1}.",
+                                    style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
+                                    color = if (isSolved) semantics.easyText else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = summary?.title ?: slug,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        summary?.let {
+                                            Text(
+                                                text = it.difficulty,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = when (it.difficulty.lowercase()) {
+                                                    "easy" -> semantics.easyText
+                                                    "medium" -> semantics.mediumText
+                                                    "hard" -> semantics.hardText
+                                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                }
+                                            )
+                                        }
+                                        if (isCached) {
+                                            Text(
+                                                text = "· Offline",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = semantics.easyText
+                                            )
+                                        }
+                                    }
+                                }
+                                if (isSolved) {
+                                    Icon(
+                                        imageVector = AppIcons.CheckCircle,
+                                        contentDescription = "Solved",
+                                        tint = semantics.easyText,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    stats.loadMoreError?.let { err ->
+                        Text(
+                            text = err,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = semantics.hardText
+                        )
+                    }
+
+                    if (stats.hasMoreProblems) {
+                        TactileButton(
+                            onClick = onLoadMore,
+                            enabled = stats.canLoadMore && !stats.isLoadingMore
+                        ) {
+                            Text(
+                                text = when {
+                                    stats.isLoadingMore -> "Loading 8 more…"
+                                    stats.canLoadMore -> "Load ${stats.batchSize} More"
+                                    else -> "Solve all ${stats.totalCount} to unlock next ${stats.batchSize}"
+                                },
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    } else if (stats.isExhausted) {
+                        Text(
+                            text = "All ${stats.totalProblemCount} problems in $roadmapId · ${module.title} unlocked.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopicRoadmapHeroCard(roadmap: TopicRoadmap) {
+    val semantics = LocalSemanticColors.current
+    val targetFraction = (roadmap.masteryPercent / 100f).coerceIn(0f, 1f)
     val animatedFraction by animateFloatAsState(
         targetValue = targetFraction,
-        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
-        label = "roadmapMastery"
+        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+        label = "topicMastery"
     )
     GamifiedHeroBannerCard {
         Column(
@@ -396,42 +1171,37 @@ private fun RoadmapHeaderCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = title,
+                    text = roadmap.topicLabel,
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = Color.White,
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = Color.White.copy(alpha = 0.18f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.30f))
-                ) {
-                    Text(
-                        text = "$solvedCount / $totalCount",
-                        style = MonoTabularStyle.copy(
-                            fontSize = MaterialTheme.typography.labelLarge.fontSize,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp)
-                    )
-                }
-            }
-            if (description.isNotBlank()) {
                 Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.88f)
+                    text = "${roadmap.masteryPercent}%",
+                    style = MonoTabularStyle.copy(
+                        fontSize = MaterialTheme.typography.titleMedium.fontSize,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = Color.White
                 )
             }
+            Text(
+                text = if (roadmap.coreComplete) {
+                    "Core Complete · ${roadmap.hardRemaining} Hard remaining"
+                } else {
+                    "Core ${roadmap.learnCore.completed}/${roadmap.learnCore.total} · ${roadmap.hardRemaining} Hard remaining"
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White.copy(alpha = 0.88f)
+            )
             LinearProgressIndicator(
                 progress = { animatedFraction },
                 color = semantics.mintSuccess,
                 trackColor = Color.White.copy(alpha = 0.22f),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(8.dp)
+                    .height(6.dp)
                     .clip(CircleShape)
             )
         }
@@ -439,443 +1209,28 @@ private fun RoadmapHeaderCard(
 }
 
 @Composable
-private fun RoadmapModuleHeaderCard(
-    module: RoadmapModule,
-    stats: ModuleProgressStats,
-    isExpanded: Boolean,
-    isConceptExpanded: Boolean,
-    downloadProgress: ModuleDownloadProgress?,
-    onToggleExpand: () -> Unit,
-    onToggleConcept: () -> Unit,
-    onDownloadOffline: () -> Unit,
-    onRetryDetails: () -> Unit,
-    onCopyTemplate: (String) -> Unit
-) {
-    val semantics = LocalSemanticColors.current
-    val haptics = LocalHapticFeedback.current
-    val total = stats.totalCount
-    val solved = stats.solvedCount
-    val cached = stats.cachedCount
-    val allCached = total > 0 && cached == total
-    val moduleMastered = total > 0 && solved == total && !stats.hasMoreProblems
-    val batchCompleted = stats.isCurrentBatchComplete
-    val progressFraction = if (total > 0) solved.toFloat() / total else 0f
-
-    AestheticCard(
-        borderColor = when {
-            moduleMastered -> semantics.mintSuccess.copy(alpha = 0.55f)
-            batchCompleted -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-            else -> MaterialTheme.colorScheme.outlineVariant
-        }
-    ) {
-        // Milestone Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onToggleExpand()
-                }
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Surface(
-                    modifier = Modifier.size(40.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = when {
-                        moduleMastered -> semantics.mintSuccess
-                        batchCompleted -> MaterialTheme.colorScheme.primary
-                        solved > 0 -> MaterialTheme.colorScheme.primaryContainer
-                        else -> MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                    border = if (moduleMastered || batchCompleted) {
-                        null
-                    } else {
-                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                    },
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (moduleMastered) {
-                            Icon(
-                                imageVector = Icons.Outlined.CheckCircle,
-                                contentDescription = "Milestone completed",
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        } else {
-                            Text(
-                                text = "${module.order}",
-                                style = MonoTabularStyle.copy(
-                                    fontSize = MaterialTheme.typography.titleSmall.fontSize,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = when {
-                                    batchCompleted -> MaterialTheme.colorScheme.onPrimary
-                                    solved > 0 -> MaterialTheme.colorScheme.onPrimaryContainer
-                                    else -> MaterialTheme.colorScheme.onSurface
-                                }
-                            )
-                        }
-                    }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(
-                        text = module.title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "$solved/$total solved",
-                            style = MonoTabularStyle.copy(
-                                fontSize = MaterialTheme.typography.labelMedium.fontSize,
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            color = if (batchCompleted) semantics.easyText else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (allCached) semantics.easyContainer else MaterialTheme.colorScheme.surfaceContainerHigh
-                        ) {
-                            Text(
-                                text = if (allCached) "Offline ready" else "$cached/$total cached",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (allCached) semantics.easyText else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-                    LinearProgressIndicator(
-                        progress = { progressFraction },
-                        color = semantics.mintSuccess,
-                        trackColor = MaterialTheme.colorScheme.outlineVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(CircleShape)
-                    )
-                }
-            }
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                imageVector = if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                contentDescription = if (isExpanded) "Collapse module" else "Expand module",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        AnimatedVisibility(visible = isExpanded) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                // Quick-access chips: 2-Min Concept, Code Templates, & Offline Download Pill
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    MonochromePillChip(
-                        selected = isConceptExpanded,
-                        label = if (isConceptExpanded) "Hide Concept" else "2-Min Concept",
-                        leadingIcon = Icons.AutoMirrored.Outlined.MenuBook,
-                        onClick = onToggleConcept,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (module.keyTemplatesMd.isNotBlank()) {
-                        MonochromePillChip(
-                            selected = false,
-                            label = "Templates",
-                            leadingIcon = Icons.Outlined.Code,
-                            onClick = {
-                                if (!isConceptExpanded) onToggleConcept()
-                            }
-                        )
-                    }
-                    MonochromePillChip(
-                        selected = allCached,
-                        label = when {
-                            downloadProgress?.isRunning == true -> "${downloadProgress.completed}/${downloadProgress.total}"
-                            allCached -> "Saved"
-                            else -> "Offline"
-                        },
-                        leadingIcon = if (allCached) Icons.Outlined.CloudDone else Icons.Outlined.CloudDownload,
-                        onClick = {
-                            if (downloadProgress?.isRunning != true) onDownloadOffline()
-                        }
-                    )
-                }
-
-                if (downloadProgress != null && (downloadProgress.isRunning || downloadProgress.error != null)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (downloadProgress.isRunning && downloadProgress.total > 0) {
-                            LinearProgressIndicator(
-                                progress = { downloadProgress.completed.toFloat() / downloadProgress.total },
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.outlineVariant,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(4.dp)
-                                    .clip(CircleShape)
-                            )
-                        }
-                        downloadProgress.error?.let { err ->
-                            Text(
-                                text = "Download note: $err",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-
-                if (stats.isPrefetchingDetails) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = "Fetching problem details for offline use…",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else if (stats.detailPrefetchError != null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stats.detailPrefetchError,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = semantics.hardText,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = onRetryDetails) {
-                            Text("Retry", color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                }
-
-                AnimatedVisibility(visible = isConceptExpanded) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = semantics.codeSurface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        tonalElevation = 0.dp,
-                        shadowElevation = 0.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            if (module.conceptCardMd.isNotBlank()) {
-                                AsyncMarkdown(content = module.conceptCardMd)
-                            }
-                            if (module.keyTemplatesMd.isNotBlank()) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Key Template",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    TextButton(
-                                        onClick = { onCopyTemplate(stripMarkdownFences(module.keyTemplatesMd)) }
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.ContentCopy,
-                                            contentDescription = "Copy template",
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Copy")
-                                    }
-                                }
-                                AsyncMarkdown(content = module.keyTemplatesMd)
-                            }
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (total == 1) "Core Problem" else "Session Problems ($total)",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (stats.totalProblemCount > total) {
-                        Text(
-                            text = "${stats.totalProblemCount} in topic",
-                            style = MonoTabularStyle.copy(
-                                fontSize = MaterialTheme.typography.labelSmall.fontSize
-                            ),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ModuleBatchFooter(
-    stats: ModuleProgressStats,
-    onLoadMore: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val semantics = LocalSemanticColors.current
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        if (stats.loadMoreError != null) {
-            AestheticCard(
-                borderColor = semantics.hardDot.copy(alpha = 0.45f),
-                containerColor = semantics.hardContainer
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stats.loadMoreError,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = semantics.hardText,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    OutlinedButton(
-                        onClick = onLoadMore,
-                        enabled = !stats.isLoadingMore,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, semantics.hardText.copy(alpha = 0.4f))
-                    ) {
-                        Text("Retry", color = semantics.hardText)
-                    }
-                }
-            }
-        }
-
-        if (stats.canLoadMore || stats.isLoadingMore) {
-            TactileButton(
-                onClick = onLoadMore,
-                enabled = !stats.isLoadingMore
-            ) {
-                if (stats.isLoadingMore) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = "Loading ${stats.batchSize} more…",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Outlined.AutoAwesome,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "Load ${stats.batchSize} more",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                    )
-                }
-            }
-        } else if (stats.isExhausted) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = semantics.easyContainer,
-                border = BorderStroke(1.dp, semantics.easyDot.copy(alpha = 0.3f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.CheckCircle,
-                        contentDescription = null,
-                        tint = semantics.easyText,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "All available topic problems in this session are loaded (${stats.totalCount}).",
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                        color = semantics.easyText
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ModuleProblemRow(
+private fun RoadmapProblemIdRow(
     orderIndex: Int,
-    slug: String,
+    apiId: Int,
     summary: ProblemSummary?,
-    progress: UserProgress?,
-    isCached: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    isSolved: Boolean,
+    cachedSlugs: Set<String>,
+    onClick: () -> Unit
 ) {
     val semantics = LocalSemanticColors.current
-    val isSolved = progress?.status == ProblemStatus.SOLVED
-    val isAttempted = progress?.status == ProblemStatus.ATTEMPTED
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(14.dp)
+    val isCached = summary != null && summary.slug in cachedSlugs
 
     Surface(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(
-            width = 1.5.dp,
+            width = 1.dp,
             color = if (isSolved) semantics.easyDot.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant
         ),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .clickable(onClick = onClick)
@@ -883,64 +1238,59 @@ private fun ModuleProblemRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 60.dp)
+                .heightIn(min = 56.dp)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (isSolved) {
-                Surface(
-                    modifier = Modifier.size(28.dp),
-                    shape = CircleShape,
-                    color = semantics.easyContainer
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.CheckCircle,
-                            contentDescription = "Solved",
-                            tint = semantics.easyText,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                }
+                Icon(
+                    imageVector = AppIcons.CheckCircle,
+                    contentDescription = "Solved",
+                    tint = semantics.easyText,
+                    modifier = Modifier.size(22.dp)
+                )
             } else {
-                Surface(
-                    modifier = Modifier.size(28.dp),
-                    shape = CircleShape,
-                    color = if (isAttempted) semantics.mediumContainer else MaterialTheme.colorScheme.surfaceContainerHigh
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "$orderIndex",
-                            style = MonoTabularStyle.copy(
-                                fontSize = MaterialTheme.typography.labelMedium.fontSize,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = if (isAttempted) semantics.mediumText else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                Text(
+                    text = "$orderIndex",
+                    style = MonoTabularStyle.copy(
+                        fontSize = MaterialTheme.typography.labelMedium.fontSize,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.width(22.dp)
+                )
             }
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
-                    text = summary?.title ?: slug,
+                    text = summary?.title ?: "Problem #$apiId",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (summary != null) {
                         DifficultyBadge(difficulty = summary.difficulty)
                         if (!summary.hasPythonJudge) {
-                            PracticeOnlyBadge()
+                            Text(
+                                text = "Practice",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
+                    } else {
+                        Text(
+                            text = "ID #$apiId",
+                            style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     if (isCached) {
                         StatusDotPill(
@@ -956,9 +1306,134 @@ private fun ModuleProblemRow(
     }
 }
 
-private fun stripMarkdownFences(md: String): String {
-    return md.lines()
-        .filterNot { it.trim().startsWith("```") }
-        .joinToString("\n")
-        .trim()
+@Composable
+private fun LockedStageCard(
+    title: String,
+    subtitle: String,
+    errorMessage: String?,
+    isChecking: Boolean,
+    onCheckGate: () -> Unit
+) {
+    val semantics = LocalSemanticColors.current
+    AestheticCard {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = AppIcons.Lock,
+                    contentDescription = "Locked stage",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            if (!errorMessage.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = semantics.mediumContainer,
+                    border = BorderStroke(1.dp, semantics.mediumDot.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = errorMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = semantics.mediumText,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = onCheckGate,
+                enabled = !isChecking,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Text(if (isChecking) "Checking unlock…" else "Verify Unlock Gate")
+            }
+        }
+    }
+}
+
+@Composable
+private fun HardSetProblemCard(
+    problem: HardSetProblem,
+    isSolved: Boolean,
+    onClick: () -> Unit
+) {
+    val semantics = LocalSemanticColors.current
+    AestheticCard(
+        onClick = onClick,
+        borderColor = if (isSolved) semantics.easyDot.copy(alpha = 0.4f) else semantics.hardDot.copy(alpha = 0.3f)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = if (isSolved) AppIcons.CheckCircle else AppIcons.Whatshot,
+                        contentDescription = null,
+                        tint = if (isSolved) semantics.easyText else semantics.hardText,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = problem.title,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                DifficultyBadge(difficulty = problem.difficulty)
+            }
+
+            problem.whyRecommended?.takeIf { it.isNotBlank() }?.let { why ->
+                Text(
+                    text = why,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            val metaParts = buildList {
+                problem.tier?.takeIf { it.isNotBlank() }?.let { add(it) }
+                problem.timeTargetMinutes?.let { add("~${it}m est.") }
+                if (problem.patternTwist.isNotEmpty()) add(problem.patternTwist.joinToString(", "))
+            }
+            if (metaParts.isNotEmpty()) {
+                Text(
+                    text = metaParts.joinToString(" · "),
+                    style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
 }

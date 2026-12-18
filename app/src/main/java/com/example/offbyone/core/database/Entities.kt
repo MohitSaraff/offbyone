@@ -12,7 +12,8 @@ import androidx.room.PrimaryKey
         Index(value = ["difficulty"]),
         Index(value = ["pattern"]),
         Index(value = ["hasPythonJudge"]),
-        Index(value = ["id"])
+        Index(value = ["id"]),
+        Index(value = ["apiId"])
     ]
 )
 data class ProblemSummaryEntity(
@@ -25,7 +26,21 @@ data class ProblemSummaryEntity(
     val topicsSearchable: String,
     val acceptanceRate: Double?,
     val hasPythonJudge: Boolean,
-    val detailPath: String
+    val detailPath: String,
+    @ColumnInfo(defaultValue = "NULL")
+    val apiId: Int? = null,
+    @ColumnInfo(defaultValue = "NULL")
+    val difficultyScore: Int? = null,
+    @ColumnInfo(defaultValue = "NULL")
+    val estimatedMinutes: Int? = null,
+    @ColumnInfo(defaultValue = "NULL")
+    val interviewFrequency: Int? = null,
+    @ColumnInfo(defaultValue = "''")
+    val verificationStatus: String = "",
+    @ColumnInfo(defaultValue = "''")
+    val dataQualityStatus: String = "",
+    @ColumnInfo(defaultValue = "'[]'")
+    val qualityFlagsJson: String = "[]"
 )
 
 @Fts4(contentEntity = ProblemSummaryEntity::class)
@@ -58,7 +73,25 @@ data class ProblemDetailEntity(
     val solutionsJson: String,
     val similarSlugsJson: String,
     val isStale: Boolean,
-    val fetchedAt: Long
+    val fetchedAt: Long,
+    @ColumnInfo(defaultValue = "NULL")
+    val apiId: Int? = null,
+    @ColumnInfo(defaultValue = "NULL")
+    val difficultyScore: Int? = null,
+    @ColumnInfo(defaultValue = "NULL")
+    val estimatedMinutes: Int? = null,
+    @ColumnInfo(defaultValue = "NULL")
+    val interviewFrequency: Int? = null,
+    @ColumnInfo(defaultValue = "''")
+    val verificationStatus: String = "",
+    @ColumnInfo(defaultValue = "''")
+    val dataQualityStatus: String = "",
+    @ColumnInfo(defaultValue = "'[]'")
+    val qualityFlagsJson: String = "[]",
+    @ColumnInfo(defaultValue = "NULL")
+    val qualityChecksJson: String? = null,
+    @ColumnInfo(defaultValue = "NULL")
+    val smartContextJson: String? = null
 )
 
 @Entity(tableName = "roadmaps")
@@ -158,7 +191,13 @@ data class ManifestMetadataEntity(
     val syncedAt: Long
 )
 
-@Entity(tableName = "user_progress")
+@Entity(
+    tableName = "user_progress",
+    indices = [
+        Index(value = ["nextReviewAt"]),
+        Index(value = ["apiId"])
+    ]
+)
 data class UserProgressEntity(
     @PrimaryKey val slug: String,
     val status: String, // "unseen", "attempted", "solved"
@@ -172,7 +211,9 @@ data class UserProgressEntity(
     val nextReviewAt: Long?,
     val lastSolvedAt: Long?,
     @ColumnInfo(defaultValue = "0")
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    @ColumnInfo(defaultValue = "NULL")
+    val apiId: Int? = null
 )
 
 @Entity(

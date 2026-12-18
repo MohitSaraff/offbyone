@@ -4,13 +4,16 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.offbyone.core.database.AttemptLogEntity
+import com.example.offbyone.core.database.CatalogDao
 import com.example.offbyone.core.database.MockSessionEntity
 import com.example.offbyone.core.ui.theme.ThemeMode
 import com.example.offbyone.data.preferences.AppPreferences
 import com.example.offbyone.data.repository.CatalogRepository
 import com.example.offbyone.data.repository.UserDataRepository
+import com.example.offbyone.domain.model.HealthInfo
 import com.example.offbyone.domain.model.ProblemStatus
 import com.example.offbyone.domain.model.ProblemSummary
+import com.example.offbyone.domain.model.SmartAnalysis
 import com.example.offbyone.domain.model.UserProgress
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
@@ -22,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -60,9 +64,14 @@ data class ProfileUiState(
     val todayEpochDay: Long = 0L,
     val dailyActivityCounts: Map<Long, Int> = emptyMap(),
     val totalSolvedCount: Int = 0,
+    val solvedApiCount: Int = 0,
     val activeDaysLast365: Int = 0,
     val difficultyRings: List<DifficultyAnalytics> = emptyList(),
     val weakestPatterns: List<PatternWeakness> = emptyList(),
+    val smartAnalysis: SmartAnalysis? = null,
+    val isSmartLoading: Boolean = false,
+    val smartError: String? = null,
+    val healthInfo: HealthInfo? = null,
     val bookmarks: List<ProfileProblemEntry> = emptyList(),
     val notes: List<ProfileProblemEntry> = emptyList(),
     val backupMessage: String? = null,
@@ -72,12 +81,15 @@ data class ProfileUiState(
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val appPreferences: AppPreferences,
-    catalogRepository: CatalogRepository,
+    private val catalogRepository: CatalogRepository,
     private val userDataRepository: UserDataRepository,
     private val clock: Clock
 ) : ViewModel() {
 
     private val backupStatus = MutableStateFlow<Pair<String?, Boolean>>(null to false)
+    private val smartBundle = MutableStateFlow(SmartBundle())
+
+    private var latestSolvedIds: Set<Int> = emptySet()
 
     private val prefsFlow = combine(
         appPreferences.themeMode,
@@ -87,31 +99,25 @@ class ProfileViewModel @Inject constructor(
         Triple(theme, fontSize, goal)
     }
 
-    private val allCatalogProblemsFlow = catalogRepository.observeProblems(
-        query = "",
-        judgeOnly = false,
-        difficulty = null,
-        pattern = null,
-        bookmarkedOnly = false,
-        statusFilter = null
-    )
+    private val judgedDifficultyCountsFlow = catalogRepository.observeJudgedDifficultyCounts()
 
     private val userCollectionsFlow = combine(
         userDataRepository.observeAllProgress(),
         userDataRepository.observeAllAttempts(),
         userDataRepository.observeMockSessions(),
-        userDataRepository.observeActiveMockSession()
-    ) { progress, attempts, mocks, activeMock ->
-        UserCollectionsBundle(progress, attempts, mocks, activeMock)
+        userDataRepository.observeActiveMockSession(),
+        catalogRepository.observeSolvedApiIds()
+    ) { progress, attempts, mocks, activeMock, solvedApiIds ->
+        UserCollectionsBundle(progress, attempts, mocks, activeMock, solvedApiIds)
     }
 
     val uiState: StateFlow<ProfileUiState> = combine(
         prefsFlow,
-        allCatalogProblemsFlow,
+        judgedDifficultyCountsFlow,
         userCollectionsFlow,
-        backupStatus
-    ) { prefs, allProblems, userCol, backupPair ->
-        val summaryMap = allProblems.associateBy { it.slug }
+        backupStatus,
+        smartBundle
+    ) { prefs, judgedByDiff, userCol, backupPair, smart ->
         val todayEpochDay = Instant.ofEpochMilli(clock.millis())
             .atZone(ZoneId.systemDefault())
             .toLocalDate()
@@ -123,14 +129,14 @@ class ProfileViewModel @Inject constructor(
             .groupingBy { it.epochDay }
             .eachCount()
 
-        val judgedByDiff = allProblems
-            .filter { it.hasPythonJudge }
-            .groupingBy { it.difficulty }
-            .eachCount()
-
-        val solvedByDiff = userCol.progress.values
+        val solvedSlugs = userCol.progress.values
             .filter { it.status == ProblemStatus.SOLVED }
-            .mapNotNull { summaryMap[it.slug]?.difficulty }
+            .map { it.slug }
+        val attemptSlugs = userCol.attempts.map { it.slug }
+        val metaBySlug = catalogRepository.getProblemMetaBySlugs(solvedSlugs + attemptSlugs)
+
+        val solvedByDiff = solvedSlugs
+            .mapNotNull { metaBySlug[it]?.difficulty }
             .groupingBy { it }
             .eachCount()
 
@@ -142,17 +148,20 @@ class ProfileViewModel @Inject constructor(
             )
         }
 
-        val weakestPatterns = computeWeakestPatterns(userCol.attempts, summaryMap)
+        val weakestPatterns = computeWeakestPatterns(userCol.attempts, metaBySlug)
 
-        val bookmarks = userCol.progress.values
+        val bookmarkedProgress = userCol.progress.values
             .filter { it.isBookmarked }
             .sortedByDescending { it.updatedAt }
-            .map { ProfileProblemEntry(it, summaryMap[it.slug]) }
-
-        val notes = userCol.progress.values
+        val notedProgress = userCol.progress.values
             .filter { it.notesMd.isNotBlank() }
             .sortedByDescending { it.updatedAt }
-            .map { ProfileProblemEntry(it, summaryMap[it.slug]) }
+        val entrySummaries = catalogRepository
+            .getProblemsBySlugs((bookmarkedProgress + notedProgress).map { it.slug })
+            .associateBy { it.slug }
+
+        val bookmarks = bookmarkedProgress.map { ProfileProblemEntry(it, entrySummaries[it.slug]) }
+        val notes = notedProgress.map { ProfileProblemEntry(it, entrySummaries[it.slug]) }
 
         ProfileUiState(
             themeMode = prefs.first,
@@ -163,9 +172,14 @@ class ProfileViewModel @Inject constructor(
             todayEpochDay = todayEpochDay,
             dailyActivityCounts = activityMap,
             totalSolvedCount = userCol.progress.values.count { it.status == ProblemStatus.SOLVED },
+            solvedApiCount = userCol.solvedApiIds.size,
             activeDaysLast365 = activityMap.size,
             difficultyRings = difficultyRings,
             weakestPatterns = weakestPatterns,
+            smartAnalysis = smart.analysis,
+            isSmartLoading = smart.isLoading,
+            smartError = smart.error,
+            healthInfo = smart.health,
             bookmarks = bookmarks,
             notes = notes,
             backupMessage = backupPair.first,
@@ -178,6 +192,56 @@ class ProfileViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = ProfileUiState()
         )
+
+    init {
+        viewModelScope.launch {
+            catalogRepository.fetchApiHealth().onSuccess { health ->
+                smartBundle.update { it.copy(health = health) }
+            }
+        }
+        viewModelScope.launch {
+            catalogRepository.observeSolvedApiIds()
+                .distinctUntilChanged()
+                .collect { solvedIds ->
+                    latestSolvedIds = solvedIds
+                    loadSmartAnalysis(solvedIds)
+                }
+        }
+    }
+
+    fun refreshSmartAnalysis() {
+        loadSmartAnalysis(latestSolvedIds)
+        viewModelScope.launch {
+            catalogRepository.fetchApiHealth().onSuccess { health ->
+                smartBundle.update { it.copy(health = health) }
+            }
+        }
+    }
+
+    private fun loadSmartAnalysis(solvedIds: Collection<Int>) {
+        viewModelScope.launch {
+            smartBundle.update { it.copy(isLoading = true, error = null) }
+            catalogRepository.fetchSmartAnalyze(
+                solvedApiIds = solvedIds,
+                recommendationLimit = 5
+            ).onSuccess { analysis ->
+                smartBundle.update {
+                    it.copy(
+                        analysis = analysis,
+                        isLoading = false,
+                        error = null
+                    )
+                }
+            }.onFailure { err ->
+                smartBundle.update {
+                    it.copy(
+                        isLoading = false,
+                        error = err.message ?: "Unable to fetch smart mastery analysis."
+                    )
+                }
+            }
+        }
+    }
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
@@ -226,11 +290,11 @@ class ProfileViewModel @Inject constructor(
 
     private fun computeWeakestPatterns(
         attempts: List<AttemptLogEntity>,
-        summaryMap: Map<String, ProblemSummary>
+        metaBySlug: Map<String, CatalogDao.SlugMetaTuple>
     ): List<PatternWeakness> {
         val grouped = mutableMapOf<String, Pair<Int, Int>>() // pattern -> (acCount, total)
         attempts.forEach { attempt ->
-            val pattern = summaryMap[attempt.slug]?.pattern?.takeIf { it.isNotBlank() } ?: return@forEach
+            val pattern = metaBySlug[attempt.slug]?.pattern?.takeIf { it.isNotBlank() } ?: return@forEach
             val prev = grouped[pattern] ?: (0 to 0)
             val isAc = if (attempt.verdict == "AC") 1 else 0
             grouped[pattern] = (prev.first + isAc) to (prev.second + 1)
@@ -251,6 +315,14 @@ class ProfileViewModel @Inject constructor(
         val progress: Map<String, UserProgress>,
         val attempts: List<AttemptLogEntity>,
         val mocks: List<MockSessionEntity>,
-        val activeMock: MockSessionEntity?
+        val activeMock: MockSessionEntity?,
+        val solvedApiIds: Set<Int>
+    )
+
+    private data class SmartBundle(
+        val analysis: SmartAnalysis? = null,
+        val isLoading: Boolean = false,
+        val error: String? = null,
+        val health: HealthInfo? = null
     )
 }

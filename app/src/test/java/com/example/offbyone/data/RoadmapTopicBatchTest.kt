@@ -186,11 +186,14 @@ class RoadmapTopicBatchTest {
         }.joinToString(",")
         return """
             {
-              "totalAvailable": 20,
-              "returned": ${slugs.size},
-              "problems": [$problemsJson],
-              "hasMore": $hasMore,
-              "nextOffset": $nextOffset
+              "ok": true,
+              "data": {
+                "totalAvailable": 20,
+                "returned": ${slugs.size},
+                "problems": [$problemsJson],
+                "hasMore": $hasMore,
+                "nextOffset": $nextOffset
+              }
             }
         """.trimIndent()
     }
@@ -410,7 +413,7 @@ class RoadmapTopicBatchTest {
                     path.startsWith("/random") -> {
                         if (returnEmpty) {
                             MockResponse().setBody(
-                                """{"totalAvailable":8,"returned":0,"problems":[],"hasMore":true,"nextOffset":0}"""
+                                """{"ok":true,"data":{"totalAvailable":8,"returned":0,"problems":[],"hasMore":true,"nextOffset":0}}"""
                             )
                         } else {
                             MockResponse().setResponseCode(500)
@@ -464,12 +467,33 @@ private class InMemoryBatchCatalogDao : CatalogDao {
     override suspend fun getManifest(): ManifestMetadataEntity? = manifest.value
     override suspend fun getProblemCount(): Int = summaries.value.size
     override suspend fun getJudgedProblemCount(): Int = summaries.value.count { it.hasPythonJudge }
+    override fun observeJudgedProblemCount(): Flow<Int> =
+        summaries.map { list -> list.count { it.hasPythonJudge } }
+    override fun observeJudgedDifficultyCounts(): Flow<List<CatalogDao.DifficultyJudgeCountTuple>> =
+        summaries.map { list ->
+            list.filter { it.hasPythonJudge }
+                .groupingBy { it.difficulty }
+                .eachCount()
+                .map { (d, t) -> CatalogDao.DifficultyJudgeCountTuple(d, t) }
+        }
+    override suspend fun getProblemMetaBySlugs(slugs: List<String>): List<CatalogDao.SlugMetaTuple> =
+        summaries.value.filter { it.slug in slugs }
+            .map { CatalogDao.SlugMetaTuple(it.slug, it.difficulty, it.pattern) }
+    override suspend fun getRandomUnsolvedJudgedSlug(excludedSlug: String?): String? =
+        summaries.value.firstOrNull { it.hasPythonJudge && it.slug != excludedSlug }?.slug
+    override suspend fun getRandomJudgedSlug(excludedSlug: String?): String? =
+        summaries.value.firstOrNull { it.hasPythonJudge && it.slug != excludedSlug }?.slug
     override suspend fun getProblemsBySlugs(slugs: List<String>): List<ProblemSummaryEntity> =
         summaries.value.filter { it.slug in slugs }
+    override suspend fun getProblemByApiId(apiId: Int): ProblemSummaryEntity? =
+        summaries.value.firstOrNull { it.apiId == apiId }
+    override suspend fun getProblemsByApiIds(apiIds: List<Int>): List<ProblemSummaryEntity> =
+        summaries.value.filter { it.apiId != null && it.apiId in apiIds }
     override suspend fun getProblemSummary(slug: String): ProblemSummaryEntity? =
         summaries.value.firstOrNull { it.slug == slug }
     override fun observeProblemSummary(slug: String): Flow<ProblemSummaryEntity?> =
         summaries.map { list -> list.firstOrNull { it.slug == slug } }
+    override fun observeSolvedApiIds(): Flow<List<Int>> = MutableStateFlow(emptyList())
     override suspend fun filterExistingSlugs(slugs: List<String>): List<String> =
         summaries.value.map { it.slug }.let { existing -> slugs.filter { it in existing } }
     override fun observeAllPatterns(): Flow<List<String>> =
@@ -495,6 +519,8 @@ private class InMemoryBatchCatalogDao : CatalogDao {
     override fun observeProblemDetail(slug: String): Flow<ProblemDetailEntity?> =
         details.map { it[slug] }
     override suspend fun getProblemDetail(slug: String): ProblemDetailEntity? = details.value[slug]
+    override suspend fun getProblemDetailByApiId(apiId: Int): ProblemDetailEntity? =
+        details.value.values.firstOrNull { it.apiId == apiId }
     override fun observeCachedProblemSlugs(): Flow<List<String>> =
         details.map { map -> map.values.filter { !it.isStale }.map { it.slug } }
     override suspend fun upsertProblemDetail(detail: ProblemDetailEntity) {

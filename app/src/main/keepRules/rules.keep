@@ -12,7 +12,7 @@
 -keep class com.example.offbyone.core.judge.IPythonRunnerCallback$** { *; }
 
 # kotlinx.serialization models & companion serializers
--keepattributes *Annotation*, InnerClasses
+-keepattributes *Annotation*, InnerClasses, EnclosingMethod
 -dontnote kotlinx.serialization.SerializationKt
 -keep,includedescriptorclasses class com.example.offbyone.**$$serializer { *; }
 -keepclassmembers class com.example.offbyone.** {
@@ -35,5 +35,6 @@
 -dontwarn org.jcodings.**
 -dontwarn org.joni.**
 
-# Room entities
+# Room database & entities
+-keep class * extends androidx.room.RoomDatabase
 -keep class com.example.offbyone.core.database.** { *; }

@@ -2,22 +2,33 @@ package com.example.offbyone.data.repository
 
 import com.example.offbyone.core.database.CatalogDao
 import com.example.offbyone.core.database.ProblemDetailEntity
+import com.example.offbyone.core.database.ProblemSummaryEntity
 import com.example.offbyone.core.database.RoadmapTopicSessionEntity
 import com.example.offbyone.core.network.DsaApiService
 import com.example.offbyone.core.network.IndexStreamParser
 import com.example.offbyone.core.network.normalizeRelativePath
+import com.example.offbyone.core.network.unwrapOrThrow
+import com.example.offbyone.domain.model.ApiManifest
 import com.example.offbyone.domain.model.DailyChallenge
+import com.example.offbyone.domain.model.DynamicParsonsBatch
+import com.example.offbyone.domain.model.DynamicPatternSprintBatch
+import com.example.offbyone.domain.model.HardSetPage
+import com.example.offbyone.domain.model.HealthInfo
 import com.example.offbyone.domain.model.ManifestInfo
 import com.example.offbyone.domain.model.ModuleDownloadProgress
 import com.example.offbyone.domain.model.ParsonsDrill
 import com.example.offbyone.domain.model.PatternSprintDrill
 import com.example.offbyone.domain.model.ProblemDetail
 import com.example.offbyone.domain.model.ProblemSummary
+import com.example.offbyone.domain.model.ProblemsPage
 import com.example.offbyone.domain.model.RandomProblemsBatch
 import com.example.offbyone.domain.model.Roadmap
 import com.example.offbyone.domain.model.RoadmapBatchLoadResult
 import com.example.offbyone.domain.model.RoadmapTopicSession
+import com.example.offbyone.domain.model.SmartAnalysis
 import com.example.offbyone.domain.model.SyncState
+import com.example.offbyone.domain.model.TopicRoadmap
+import com.example.offbyone.domain.util.SolvedBitmaskCodec
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -53,6 +64,12 @@ class CatalogRepository @Inject constructor(
     private val _syncState = MutableStateFlow<SyncState>(SyncState.Idle)
     val syncState: StateFlow<SyncState> = _syncState.asStateFlow()
 
+    private val _apiManifest = MutableStateFlow<ApiManifest?>(null)
+    val apiManifest: StateFlow<ApiManifest?> = _apiManifest.asStateFlow()
+
+    private val _latestDaily = MutableStateFlow<DailyChallenge?>(null)
+    val latestDaily: StateFlow<DailyChallenge?> = _latestDaily.asStateFlow()
+
     fun observeManifest(): Flow<ManifestInfo?> =
         catalogDao.observeManifest().map { it?.toDomain() }
 
@@ -61,6 +78,12 @@ class CatalogRepository @Inject constructor(
 
     fun observeCachedProblemSlugs(): Flow<Set<String>> =
         catalogDao.observeCachedProblemSlugs().map { it.toSet() }
+
+    fun observeSolvedApiIds(): Flow<Set<Int>> =
+        catalogDao.observeSolvedApiIds().map { it.toSet() }
+
+    fun observeSolvedBits(): Flow<String> =
+        catalogDao.observeSolvedApiIds().map { SolvedBitmaskCodec.encode(it) }
 
     fun observeRoadmapTopicSessions(): Flow<Map<Pair<String, String>, RoadmapTopicSession>> =
         catalogDao.observeRoadmapTopicSessions().map { list ->
@@ -96,7 +119,7 @@ class CatalogRepository @Inject constructor(
                 statusFilter = statusFilter
             )
         }
-        return source.map { list -> list.map { it.toDomain(json) } }
+        return source.map { list -> list.map { it.toDomain(json) } }.flowOn(Dispatchers.Default)
     }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -119,13 +142,13 @@ class CatalogRepository @Inject constructor(
                     }
                 ) { it.toList() }
             }
-        }
+        }.flowOn(Dispatchers.Default)
 
     fun observePatternDrills(): Flow<List<PatternSprintDrill>> =
-        catalogDao.observePatternDrills().map { list -> list.map { it.toDomain(json) } }
+        catalogDao.observePatternDrills().map { list -> list.map { it.toDomain(json) } }.flowOn(Dispatchers.Default)
 
     fun observeParsonsDrills(): Flow<List<ParsonsDrill>> =
-        catalogDao.observeParsonsDrills().map { list -> list.map { it.toDomain(json) } }
+        catalogDao.observeParsonsDrills().map { list -> list.map { it.toDomain(json) } }.flowOn(Dispatchers.Default)
 
     fun observeProblemDetail(slug: String): Flow<ProblemDetail?> =
         catalogDao.observeProblemDetail(slug).map { entity ->
@@ -141,32 +164,388 @@ class CatalogRepository @Inject constructor(
                 }
             }
             entity.toDomain(json, validSimilar)
-        }
+        }.flowOn(Dispatchers.Default)
 
     fun observeProblemSummary(slug: String): Flow<ProblemSummary?> =
-        catalogDao.observeProblemSummary(slug).map { it?.toDomain(json) }
+        catalogDao.observeProblemSummary(slug).map { it?.toDomain(json) }.flowOn(Dispatchers.Default)
 
-    suspend fun getProblemsBySlugs(slugs: List<String>): List<ProblemSummary> =
-        if (slugs.isEmpty()) {
-            emptyList()
-        } else {
-            slugs.distinct().chunked(500).flatMap { chunk ->
-                catalogDao.getProblemsBySlugs(chunk)
-            }.map { it.toDomain(json) }
+    fun observeHasJudgedProblems(): Flow<Boolean> =
+        catalogDao.observeJudgedProblemCount().map { it > 0 }
+
+    fun observeJudgedDifficultyCounts(): Flow<Map<String, Int>> =
+        catalogDao.observeJudgedDifficultyCounts().map { list ->
+            list.associate { it.difficulty to it.total }
         }
 
-    fun observeDailyChallenge(todayDate: String = LocalDate.now().toString()): Flow<DailyChallenge?> =
-        catalogDao.observeLatestDaily().map { latest ->
-            if (latest != null) {
-                latest.toDomain()
+    suspend fun getProblemMetaBySlugs(slugs: List<String>): Map<String, CatalogDao.SlugMetaTuple> =
+        withContext(Dispatchers.IO) {
+            if (slugs.isEmpty()) {
+                emptyMap()
             } else {
-                deterministicOfflineDaily(todayDate)
+                slugs.distinct().chunked(500).flatMap { chunk ->
+                    catalogDao.getProblemMetaBySlugs(chunk)
+                }.associateBy { it.slug }
             }
         }
 
+    suspend fun pickRandomJudgedSlug(excludedSlug: String?): String? = withContext(Dispatchers.IO) {
+        catalogDao.getRandomUnsolvedJudgedSlug(excludedSlug)
+            ?: catalogDao.getRandomJudgedSlug(excludedSlug)
+            ?: if (excludedSlug != null) catalogDao.getRandomJudgedSlug(null) else null
+    }
+
+    suspend fun getProblemsBySlugs(slugs: List<String>): List<ProblemSummary> =
+        withContext(Dispatchers.Default) {
+            if (slugs.isEmpty()) {
+                emptyList()
+            } else {
+                slugs.distinct().chunked(500).flatMap { chunk ->
+                    catalogDao.getProblemsBySlugs(chunk)
+                }.map { it.toDomain(json) }
+            }
+        }
+
+    suspend fun getProblemsByApiIds(apiIds: List<Int>): Map<Int, ProblemSummary> {
+        val valid = apiIds.filter { it > 0 }.distinct()
+        if (valid.isEmpty()) return emptyMap()
+        return valid.chunked(500).flatMap { chunk ->
+            catalogDao.getProblemsByApiIds(chunk)
+        }.mapNotNull { entity ->
+            val domain = entity.toDomain(json)
+            domain.apiId?.let { it to domain }
+        }.toMap()
+    }
+
+    suspend fun getProblemByApiId(apiId: Int): ProblemSummary? {
+        if (apiId <= 0) return null
+        return catalogDao.getProblemByApiId(apiId)?.toDomain(json)
+    }
+
+    /**
+     * Resolves problem summaries by API ID from Room first, fetching any missing ones via GET /api/problems/{id}.
+     */
+    suspend fun resolveProblemsByApiIds(apiIds: List<Int>): Map<Int, ProblemSummary> = withContext(Dispatchers.IO) {
+        val valid = apiIds.filter { it > 0 }.distinct()
+        if (valid.isEmpty()) return@withContext emptyMap()
+        val cached = getProblemsByApiIds(valid).toMutableMap()
+        val missing = valid.filter { it !in cached }
+        if (missing.isNotEmpty()) {
+            val semaphore = Semaphore(4)
+            val mutex = Mutex()
+            coroutineScope {
+                missing.map { id ->
+                    async(Dispatchers.IO) {
+                        semaphore.withPermit {
+                            fetchApiProblemDetail(id).onSuccess { detail ->
+                                val summary = ProblemSummary(
+                                    id = detail.id,
+                                    slug = detail.slug,
+                                    title = detail.title,
+                                    difficulty = detail.difficulty,
+                                    pattern = detail.pattern,
+                                    topics = detail.topics,
+                                    acceptanceRate = null,
+                                    hasPythonJudge = detail.hasPythonJudge,
+                                    detailPath = "/data/problems/${detail.slug}.json",
+                                    apiId = detail.effectiveApiId,
+                                    difficultyScore = detail.difficultyScore,
+                                    estimatedMinutes = detail.estimatedMinutes,
+                                    interviewFrequency = detail.interviewFrequency,
+                                    verificationStatus = detail.verificationStatus,
+                                    dataQualityStatus = detail.dataQualityStatus,
+                                    qualityFlags = detail.qualityFlags
+                                )
+                                mutex.withLock { cached[id] = summary }
+                            }
+                        }
+                    }
+                }.awaitAll()
+            }
+        }
+        cached
+    }
+
+    fun observeDailyChallenge(todayDate: String = LocalDate.now().toString()): Flow<DailyChallenge?> =
+        combine(_latestDaily, catalogDao.observeLatestDaily()) { liveDaily, cached ->
+            liveDaily ?: cached?.toDomain() ?: deterministicOfflineDaily(todayDate)
+        }
+
+    // --- Dynamic /api/* GET repository methods (explicit error handling, no silent dummy fallbacks) ---
+
+    suspend fun fetchApiHealth(): Result<HealthInfo> = withContext(Dispatchers.IO) {
+        runCatching {
+            api.getApiHealth().unwrapOrThrow(json).toDomain()
+        }
+    }
+
+    suspend fun fetchApiManifest(forceRefresh: Boolean = false): Result<ApiManifest> =
+        withContext(Dispatchers.IO) {
+            val cached = _apiManifest.value
+            if (!forceRefresh && cached != null) {
+                return@withContext Result.success(cached)
+            }
+            runCatching {
+                val manifest = api.getApiManifest().unwrapOrThrow(json).toDomain()
+                _apiManifest.value = manifest
+                manifest
+            }
+        }
+
+    suspend fun fetchApiProblems(
+        topic: String? = null,
+        pattern: String? = null,
+        difficulty: String? = null,
+        search: String? = null,
+        excludeSolved: Boolean = false,
+        solvedApiIds: Collection<Int> = emptyList(),
+        limit: Int = 25,
+        cursor: String? = null,
+        fields: String? = DEFAULT_API_PROBLEM_FIELDS
+    ): Result<ProblemsPage> = withContext(Dispatchers.IO) {
+        runCatching {
+            val encodedBits = SolvedBitmaskCodec.encodeOrNull(solvedApiIds)
+            val dto = api.getApiProblems(
+                topic = topic?.takeIf { it.isNotBlank() },
+                pattern = pattern?.takeIf { it.isNotBlank() },
+                difficulty = difficulty?.takeIf { it.isNotBlank() },
+                search = search?.trim()?.takeIf { it.isNotEmpty() },
+                excludeSolved = if (excludeSolved) true else null,
+                solvedBits = encodedBits,
+                limit = limit.coerceIn(1, 100),
+                cursor = cursor?.takeIf { it.isNotBlank() },
+                fields = fields
+            ).unwrapOrThrow(json)
+
+            if (dto.problems.isNotEmpty()) {
+                val slugs = dto.problems.mapNotNull { it.slug.takeIf(String::isNotBlank) }
+                val existingBySlug = if (slugs.isEmpty()) {
+                    emptyMap()
+                } else {
+                    catalogDao.getProblemsBySlugs(slugs).associateBy { it.slug }
+                }
+                val entities = dto.problems
+                    .filter { it.slug.isNotBlank() }
+                    .map { it.toEntity(json, existingBySlug[it.slug]) }
+                if (entities.isNotEmpty()) {
+                    catalogDao.insertSummaries(entities)
+                }
+            }
+            dto.toDomain()
+        }
+    }
+
+    suspend fun fetchApiProblemDetail(
+        id: Int,
+        fields: String? = null
+    ): Result<ProblemDetail> = withContext(Dispatchers.IO) {
+        runCatching {
+            val dto = api.getApiProblemDetail(id = id, fields = fields).unwrapOrThrow(json)
+            val entity = dto.toEntity(json, fetchedAt = System.currentTimeMillis(), isDynamicApiId = true)
+            catalogDao.upsertProblemDetail(entity)
+            upsertSummaryFromDetail(entity)
+            toDomainWithValidSimilar(entity)
+        }
+    }
+
+    suspend fun fetchSmartAnalyze(
+        solvedApiIds: Collection<Int>,
+        fields: String? = null,
+        recommendationLimit: Int = 5
+    ): Result<SmartAnalysis> = withContext(Dispatchers.IO) {
+        runCatching {
+            val bits = SolvedBitmaskCodec.encodeOrNull(solvedApiIds)
+            val analysis = api.getSmartAnalyze(
+                solvedBits = bits,
+                fields = fields,
+                recommendationLimit = recommendationLimit.coerceIn(1, 25)
+            ).unwrapOrThrow(json).toDomain()
+
+            // Persist API IDs of recommended problems so tapping them can fetch /api/problems/{id}
+            if (analysis.topRecommendations.isNotEmpty()) {
+                val slugs = analysis.topRecommendations.map { it.slug }.filter { it.isNotBlank() }
+                val existing = if (slugs.isEmpty()) emptyMap() else catalogDao.getProblemsBySlugs(slugs).associateBy { it.slug }
+                val entities = analysis.topRecommendations.mapNotNull { rec ->
+                    if (rec.slug.isBlank()) return@mapNotNull null
+                    val prev = existing[rec.slug]
+                    ProblemSummaryEntity(
+                        slug = rec.slug,
+                        id = prev?.id ?: rec.id,
+                        title = rec.title.ifBlank { prev?.title.orEmpty() },
+                        difficulty = rec.difficulty.ifBlank { prev?.difficulty ?: "Easy" },
+                        pattern = rec.primaryPattern.ifBlank { prev?.pattern.orEmpty() },
+                        topicsJson = prev?.topicsJson ?: "[]",
+                        topicsSearchable = prev?.topicsSearchable ?: "",
+                        acceptanceRate = prev?.acceptanceRate,
+                        hasPythonJudge = prev?.hasPythonJudge ?: false,
+                        detailPath = prev?.detailPath?.takeIf { it.isNotBlank() } ?: "/data/problems/${rec.slug}.json",
+                        apiId = rec.id.takeIf { it > 0 } ?: prev?.apiId,
+                        difficultyScore = rec.difficultyScore ?: prev?.difficultyScore,
+                        estimatedMinutes = rec.estimatedMinutes ?: prev?.estimatedMinutes,
+                        interviewFrequency = prev?.interviewFrequency,
+                        verificationStatus = prev?.verificationStatus.orEmpty(),
+                        dataQualityStatus = prev?.dataQualityStatus.orEmpty(),
+                        qualityFlagsJson = prev?.qualityFlagsJson ?: "[]"
+                    )
+                }
+                if (entities.isNotEmpty()) catalogDao.insertSummaries(entities)
+            }
+            analysis
+        }
+    }
+
+    suspend fun fetchTopicRoadmap(
+        topic: String,
+        solvedApiIds: Collection<Int>,
+        limit: Int = 20,
+        offset: Int = 0
+    ): Result<TopicRoadmap> = withContext(Dispatchers.IO) {
+        runCatching {
+            val bits = SolvedBitmaskCodec.encodeOrNull(solvedApiIds)
+            api.getApiRoadmapTopic(
+                topic = topic,
+                solvedBits = bits,
+                limit = limit.coerceIn(1, 50),
+                offset = offset.coerceAtLeast(0)
+            ).unwrapOrThrow(json).toDomain()
+        }
+    }
+
+    suspend fun fetchTopicHardSet(
+        topic: String,
+        solvedApiIds: Collection<Int>,
+        mode: String = "hard",
+        limit: Int = 20,
+        offset: Int = 0
+    ): Result<HardSetPage> = withContext(Dispatchers.IO) {
+        runCatching {
+            val bits = SolvedBitmaskCodec.encodeOrNull(solvedApiIds)
+            val page = api.getApiRoadmapHardSet(
+                topic = topic,
+                solvedBits = bits,
+                mode = mode,
+                limit = limit.coerceIn(1, 50),
+                offset = offset.coerceAtLeast(0)
+            ).unwrapOrThrow(json).toDomain()
+
+            if (page.problems.isNotEmpty()) {
+                val slugs = page.problems.mapNotNull { it.slug.takeIf(String::isNotBlank) }
+                val existing = if (slugs.isEmpty()) emptyMap() else catalogDao.getProblemsBySlugs(slugs).associateBy { it.slug }
+                val entities = page.problems.mapNotNull { p ->
+                    if (p.slug.isBlank()) return@mapNotNull null
+                    val prev = existing[p.slug]
+                    ProblemSummaryEntity(
+                        slug = p.slug,
+                        id = prev?.id ?: p.id,
+                        title = p.title.ifBlank { prev?.title.orEmpty() },
+                        difficulty = p.difficulty.ifBlank { prev?.difficulty ?: "Hard" },
+                        pattern = p.primaryPattern.ifBlank { prev?.pattern.orEmpty() },
+                        topicsJson = prev?.topicsJson ?: "[]",
+                        topicsSearchable = prev?.topicsSearchable ?: "",
+                        acceptanceRate = prev?.acceptanceRate,
+                        hasPythonJudge = prev?.hasPythonJudge ?: false,
+                        detailPath = prev?.detailPath?.takeIf { it.isNotBlank() } ?: "/data/problems/${p.slug}.json",
+                        apiId = p.id.takeIf { it > 0 } ?: prev?.apiId,
+                        difficultyScore = p.difficultyScore ?: prev?.difficultyScore,
+                        estimatedMinutes = p.estimatedMinutes ?: prev?.estimatedMinutes,
+                        interviewFrequency = p.interviewFrequency ?: prev?.interviewFrequency,
+                        verificationStatus = prev?.verificationStatus.orEmpty(),
+                        dataQualityStatus = prev?.dataQualityStatus.orEmpty(),
+                        qualityFlagsJson = prev?.qualityFlagsJson ?: "[]"
+                    )
+                }
+                if (entities.isNotEmpty()) catalogDao.insertSummaries(entities)
+            }
+            page
+        }
+    }
+
+    suspend fun fetchDynamicPatternSprint(
+        topic: String? = null,
+        difficulty: String? = null,
+        count: Int = 5,
+        seed: String? = null,
+        solvedApiIds: Collection<Int> = emptyList()
+    ): Result<DynamicPatternSprintBatch> = withContext(Dispatchers.IO) {
+        runCatching {
+            val bits = SolvedBitmaskCodec.encodeOrNull(solvedApiIds)
+            api.getApiPatternSprint(
+                topic = topic?.takeIf { it.isNotBlank() },
+                difficulty = difficulty?.takeIf { it.isNotBlank() },
+                count = count.coerceIn(1, 25),
+                seed = seed?.takeIf { it.isNotBlank() },
+                solvedBits = bits
+            ).unwrapOrThrow(json).toDomain()
+        }
+    }
+
+    suspend fun fetchDynamicParsons(
+        topic: String? = null,
+        count: Int = 5,
+        reveal: Boolean = false
+    ): Result<DynamicParsonsBatch> = withContext(Dispatchers.IO) {
+        runCatching {
+            api.getApiParsons(
+                topic = topic?.takeIf { it.isNotBlank() },
+                count = count.coerceIn(1, 5),
+                reveal = reveal
+            ).unwrapOrThrow(json).toDomain()
+        }
+    }
+
+    suspend fun fetchApiDaily(): Result<DailyChallenge> = withContext(Dispatchers.IO) {
+        runCatching {
+            val dto = api.getApiDaily().unwrapOrThrow(json)
+            val daily = dto.toDomain()
+            _latestDaily.value = daily
+            if (daily.problemSlug.isNotBlank() && daily.date.isNotBlank()) {
+                catalogDao.upsertDaily(dto.toEntity(System.currentTimeMillis()))
+            }
+            // Cache API IDs for daily & hard bonus
+            val itemsToCache = listOfNotNull(
+                dto.problem.takeIf { it.slug.isNotBlank() }?.let {
+                    Triple(it.id, it.slug, it.title) to Triple(it.difficulty, it.primaryPattern, it.difficultyScore to it.estimatedMinutes)
+                },
+                dto.hardBonus?.takeIf { it.slug.isNotBlank() }?.let {
+                    Triple(it.id, it.slug, it.title) to Triple(it.difficulty, it.primaryPattern, it.difficultyScore to it.estimatedMinutes)
+                }
+            )
+            if (itemsToCache.isNotEmpty()) {
+                val slugs = itemsToCache.map { it.first.second }
+                val existing = catalogDao.getProblemsBySlugs(slugs).associateBy { it.slug }
+                val entities = itemsToCache.map { (idSlugTitle, diffPatScores) ->
+                    val (id, slug, title) = idSlugTitle
+                    val (diff, pat, scores) = diffPatScores
+                    val prev = existing[slug]
+                    ProblemSummaryEntity(
+                        slug = slug,
+                        id = prev?.id ?: id,
+                        title = title.ifBlank { prev?.title.orEmpty() },
+                        difficulty = diff.ifBlank { prev?.difficulty ?: "Easy" },
+                        pattern = pat.ifBlank { prev?.pattern.orEmpty() },
+                        topicsJson = prev?.topicsJson ?: "[]",
+                        topicsSearchable = prev?.topicsSearchable ?: "",
+                        acceptanceRate = prev?.acceptanceRate,
+                        hasPythonJudge = prev?.hasPythonJudge ?: false,
+                        detailPath = prev?.detailPath?.takeIf { it.isNotBlank() } ?: "/data/problems/$slug.json",
+                        apiId = id.takeIf { it > 0 } ?: prev?.apiId,
+                        difficultyScore = scores.first ?: prev?.difficultyScore,
+                        estimatedMinutes = scores.second ?: prev?.estimatedMinutes,
+                        interviewFrequency = prev?.interviewFrequency,
+                        verificationStatus = prev?.verificationStatus.orEmpty(),
+                        dataQualityStatus = prev?.dataQualityStatus.orEmpty(),
+                        qualityFlagsJson = prev?.qualityFlagsJson ?: "[]"
+                    )
+                }
+                catalogDao.insertSummaries(entities)
+            }
+            daily
+        }
+    }
+
+    // --- Offline catalog sync & legacy /data/* support ---
+
     suspend fun syncIfNeeded(force: Boolean = false): Result<ManifestInfo> = syncMutex.withLock {
         withContext(Dispatchers.IO) {
-            val hasCachedCatalog = catalogDao.getProblemCount() > 0
             _syncState.value = SyncState.Syncing("Checking manifest…")
             try {
                 val manifest = api.getManifest()
@@ -181,12 +560,12 @@ class CatalogRepository @Inject constructor(
                     _syncState.value = SyncState.Syncing("Downloading catalog…")
 
                     // Download all catalog files first so a failed sync leaves existing Room data intact
-                    val summaryEntities = mutableListOf<com.example.offbyone.core.database.ProblemSummaryEntity>()
+                    val summaryEntities = mutableListOf<ProblemSummaryEntity>()
                     api.downloadStream(normalizeRelativePath(manifest.files.index))
                         .use { body ->
                             body.byteStream().use { stream ->
                                 indexStreamParser.parseIndexStream(stream) { chunk ->
-                                    summaryEntities.addAll(chunk.map { it.toEntity(json) })
+                                    summaryEntities.addAll(chunk.map { it.toEntity(json, fromDynamicEndpoint = false) })
                                 }
                             }
                         }
@@ -215,8 +594,9 @@ class CatalogRepository @Inject constructor(
                     )
                 }
 
-                // Refresh daily challenge independently without failing catalog sync
+                // Refresh daily and dynamic manifest silently without failing catalog sync
                 refreshDailySilently()
+                runCatching { fetchApiManifest(forceRefresh = needsCatalogSync) }
 
                 val updatedManifest = catalogDao.getManifest()?.toDomain()
                     ?: manifest.toEntity(System.currentTimeMillis()).toDomain()
@@ -239,8 +619,10 @@ class CatalogRepository @Inject constructor(
     suspend fun refreshDailySilently() {
         withContext(Dispatchers.IO) {
             runCatching {
-                val dailyDto = api.getDaily()
-                if (dailyDto.problemSlug.isNotBlank() && dailyDto.date.isNotBlank()) {
+                val dailyDto = api.getDaily().unwrapOrThrow(json)
+                val daily = dailyDto.toDomain()
+                _latestDaily.value = daily
+                if (daily.problemSlug.isNotBlank() && daily.date.isNotBlank()) {
                     catalogDao.upsertDaily(dailyDto.toEntity(System.currentTimeMillis()))
                 }
             }
@@ -264,12 +646,12 @@ class CatalogRepository @Inject constructor(
                 audience = cleanAudience,
                 pattern = cleanPattern,
                 difficulty = cleanDifficulty
-            )
-            val entities = response.problems.map { it.toEntity(json) }
+            ).unwrapOrThrow(json)
+            val entities = response.problems.map { it.toEntity(json, fromDynamicEndpoint = true) }
             if (entities.isNotEmpty()) {
-                catalogDao.insertSummariesIgnore(entities)
+                catalogDao.insertSummaries(entities)
             }
-            val domain = response.problems.map { it.toEntity(json).toDomain(json) }
+            val domain = entities.map { it.toDomain(json) }
             if (domain.isNotEmpty()) {
                 Result.success(
                     RandomProblemsBatch(
@@ -337,14 +719,30 @@ class CatalogRepository @Inject constructor(
     suspend fun getOrFetchProblemDetail(
         slug: String,
         fallbackDetailPath: String? = null,
-        preferFallbackPath: Boolean = false
+        preferFallbackPath: Boolean = false,
+        apiId: Int? = null
     ): Result<ProblemDetail> = withContext(Dispatchers.IO) {
-        val cached = catalogDao.getProblemDetail(slug)
+        val cached = if (slug.isNotBlank()) {
+            catalogDao.getProblemDetail(slug)
+        } else {
+            apiId?.let { catalogDao.getProblemDetailByApiId(it) }
+        }
         if (cached != null && !cached.isStale) {
-            return@withContext Result.success(toDomainWithValidSimilar(cached))
+            // Prefer returning cached only if it already has smartContext/apiId or we have no apiId to enrich
+            if (cached.smartContextJson != null || (apiId == null && cached.apiId == null)) {
+                return@withContext Result.success(toDomainWithValidSimilar(cached))
+            }
         }
         try {
-            val summary = catalogDao.getProblemSummary(slug)
+            val summary = if (slug.isNotBlank()) catalogDao.getProblemSummary(slug) else null
+            val resolvedApiId = apiId?.takeIf { it > 0 } ?: summary?.apiId?.takeIf { it > 0 }
+            if (resolvedApiId != null && !preferFallbackPath) {
+                val dynamicRes = fetchApiProblemDetail(resolvedApiId)
+                if (dynamicRes.isSuccess) return@withContext dynamicRes
+                if (cached != null) return@withContext Result.success(toDomainWithValidSimilar(cached))
+                return@withContext dynamicRes
+            }
+
             val resolvedPath = if (preferFallbackPath && !fallbackDetailPath.isNullOrBlank()) {
                 fallbackDetailPath
             } else {
@@ -354,7 +752,7 @@ class CatalogRepository @Inject constructor(
             }
             val path = normalizeRelativePath(resolvedPath)
             val dto = api.getProblemDetail(path)
-            val entity = dto.toEntity(json, System.currentTimeMillis())
+            val entity = dto.toEntity(json, System.currentTimeMillis(), isDynamicApiId = dto.smartContext != null || dto.sourceId != null)
             catalogDao.upsertProblemDetail(entity)
             Result.success(toDomainWithValidSimilar(entity))
         } catch (e: Throwable) {
@@ -434,7 +832,7 @@ class CatalogRepository @Inject constructor(
                     exclude = excludeParam,
                     seed = seed,
                     offset = offset
-                )
+                ).unwrapOrThrow(json)
 
                 val seen = (initialSlugs + existingExtraSlugs).toMutableSet()
                 val uniqueProblems = response.problems.filter { dto ->
@@ -442,7 +840,7 @@ class CatalogRepository @Inject constructor(
                 }
 
                 if (response.problems.isNotEmpty()) {
-                    catalogDao.insertSummariesIgnore(response.problems.map { it.toEntity(json) })
+                    catalogDao.insertSummaries(response.problems.map { it.toEntity(json, fromDynamicEndpoint = true) })
                 }
 
                 val failedDetailSlugs = if (uniqueProblems.isNotEmpty()) {
@@ -566,6 +964,37 @@ class CatalogRepository @Inject constructor(
         }
     }.flowOn(Dispatchers.IO)
 
+    private suspend fun upsertSummaryFromDetail(entity: ProblemDetailEntity) {
+        if (entity.slug.isBlank()) return
+        val existing = catalogDao.getProblemSummary(entity.slug)
+        val decodedTopics = runCatching { json.decodeFromString<List<String>>(entity.topicsJson) }
+            .getOrDefault(emptyList())
+        catalogDao.insertSummaries(
+            listOf(
+                ProblemSummaryEntity(
+                    slug = entity.slug,
+                    id = existing?.id ?: entity.id,
+                    title = entity.title,
+                    difficulty = entity.difficulty,
+                    pattern = entity.pattern,
+                    topicsJson = entity.topicsJson,
+                    topicsSearchable = decodedTopics.joinToString(" "),
+                    acceptanceRate = existing?.acceptanceRate,
+                    hasPythonJudge = entity.hasPythonJudge,
+                    detailPath = existing?.detailPath?.takeIf { it.isNotBlank() }
+                        ?: "/data/problems/${entity.slug}.json",
+                    apiId = entity.apiId ?: existing?.apiId,
+                    difficultyScore = entity.difficultyScore ?: existing?.difficultyScore,
+                    estimatedMinutes = entity.estimatedMinutes ?: existing?.estimatedMinutes,
+                    interviewFrequency = entity.interviewFrequency ?: existing?.interviewFrequency,
+                    verificationStatus = entity.verificationStatus.ifBlank { existing?.verificationStatus.orEmpty() },
+                    dataQualityStatus = entity.dataQualityStatus.ifBlank { existing?.dataQualityStatus.orEmpty() },
+                    qualityFlagsJson = entity.qualityFlagsJson.ifBlank { existing?.qualityFlagsJson ?: "[]" }
+                )
+            )
+        )
+    }
+
     private suspend fun deterministicOfflineDaily(dateStr: String): DailyChallenge? {
         val judged = catalogDao.getJudgedProblems()
         if (judged.isEmpty()) return null
@@ -577,7 +1006,8 @@ class CatalogRepository @Inject constructor(
             title = chosen.title,
             difficulty = chosen.difficulty,
             pattern = chosen.pattern,
-            isOfflineFallback = true
+            isOfflineFallback = true,
+            apiId = chosen.apiId
         )
     }
 
@@ -594,6 +1024,9 @@ class CatalogRepository @Inject constructor(
     }
 
     companion object {
+        const val DEFAULT_API_PROBLEM_FIELDS =
+            "id,slug,title,difficulty,primary_pattern,topics,difficulty_score,estimated_minutes,interview_frequency,has_python_judge,verification_status,data_quality_status,quality_flags"
+
         fun buildFtsQuery(raw: String): String? {
             val tokens = raw.trim()
                 .split(Regex("\\s+"))

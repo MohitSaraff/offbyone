@@ -28,19 +28,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Publish
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
+import com.example.offbyone.core.ui.components.AppIcons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -61,7 +50,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,9 +72,11 @@ import com.example.offbyone.core.judge.JudgeResult
 import com.example.offbyone.core.ui.components.AestheticCard
 import com.example.offbyone.core.ui.components.AsyncMarkdown
 import com.example.offbyone.core.ui.components.DifficultyBadge
+import com.example.offbyone.core.ui.components.HeuristicDisclaimerRow
 import com.example.offbyone.core.ui.components.MonochromePillChip
 import com.example.offbyone.core.ui.components.MonochromeSegmentedControl
 import com.example.offbyone.core.ui.components.PracticeOnlyBadge
+import com.example.offbyone.core.ui.components.QualityVerificationBadge
 import com.example.offbyone.core.ui.components.StatusDotPill
 import com.example.offbyone.core.ui.components.TactileButton
 import com.example.offbyone.core.ui.components.VerdictBadge
@@ -98,13 +92,14 @@ import kotlinx.coroutines.launch
 @Composable
 fun WorkspaceScreen(
     slug: String,
-    mockSessionId: Long?,
+    apiId: Int? = null,
+    mockSessionId: Long? = null,
     onBack: () -> Unit,
-    onOpenProblem: (String) -> Unit,
+    onOpenProblem: (String, Int?) -> Unit,
     viewModel: WorkspaceViewModel = hiltViewModel(
-        key = "${slug}_${mockSessionId ?: -1L}",
+        key = "${slug}_${apiId ?: -1}_${mockSessionId ?: -1L}",
         creationCallback = { factory: WorkspaceViewModel.Factory ->
-            factory.create(slug = slug, mockSessionId = mockSessionId)
+            factory.create(slug = slug, apiId = apiId, mockSessionId = mockSessionId)
         }
     )
 ) {
@@ -141,7 +136,7 @@ fun WorkspaceScreen(
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = state.detail?.title ?: slug,
+                            text = state.detail?.title ?: slug.ifBlank { apiId?.let { "Problem #$it" } ?: "Problem" },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.titleMedium
@@ -191,7 +186,7 @@ fun WorkspaceScreen(
                         }
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = AppIcons.ArrowBack,
                             contentDescription = "Navigate back"
                         )
                     }
@@ -218,7 +213,7 @@ fun WorkspaceScreen(
                     }
                     if (state.isMockMode) {
                         Icon(
-                            imageVector = Icons.Outlined.Lock,
+                            imageVector = AppIcons.Lock,
                             contentDescription = "Mock mode active, hints and editorial locked",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(end = 4.dp)
@@ -232,9 +227,9 @@ fun WorkspaceScreen(
                     ) {
                         Icon(
                             imageVector = if (state.progress.isBookmarked) {
-                                Icons.Filled.Bookmark
+                                AppIcons.Bookmark
                             } else {
-                                Icons.Filled.BookmarkBorder
+                                AppIcons.BookmarkBorder
                             },
                             contentDescription = if (state.progress.isBookmarked) {
                                 "Remove bookmark"
@@ -325,7 +320,7 @@ fun WorkspaceScreen(
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
-                                    Icon(Icons.Outlined.Refresh, contentDescription = null)
+                                    Icon(AppIcons.Refresh, contentDescription = null)
                                     Spacer(Modifier.width(8.dp))
                                     Text("Retry")
                                 }
@@ -347,10 +342,11 @@ fun WorkspaceScreen(
                                 detail = detail,
                                 state = state,
                                 onRevealHint = viewModel::revealNextHint,
+                                onToggleSmartHint = viewModel::toggleSmartHint,
                                 onToggleEditorial = viewModel::toggleEditorial,
                                 onNotesChanged = viewModel::onNotesChanged,
                                 onSaveNotes = viewModel::saveNotes,
-                                onMarkPracticeSolved = viewModel::markPracticeSolved,
+                                onToggleMarkSolvedLocally = viewModel::toggleMarkSolvedLocally,
                                 onOpenProblem = onOpenProblem,
                                 onJumpToCode = { scope.launch { pagerState.animateScrollToPage(1) } },
                                 onTryExample = { stdinJson ->
@@ -393,17 +389,33 @@ private fun ProblemTabContent(
     detail: ProblemDetail,
     state: WorkspaceUiState,
     onRevealHint: () -> Unit,
+    onToggleSmartHint: () -> Unit,
     onToggleEditorial: () -> Unit,
     onNotesChanged: (String) -> Unit,
     onSaveNotes: () -> Unit,
-    onMarkPracticeSolved: () -> Unit,
-    onOpenProblem: (String) -> Unit,
+    onToggleMarkSolvedLocally: () -> Unit,
+    onOpenProblem: (String, Int?) -> Unit,
     onJumpToCode: () -> Unit,
     onTryExample: (String) -> Unit
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val semantics = LocalSemanticColors.current
+    var showMetadataDetails by remember { mutableStateOf(false) }
+    val isSolved = state.progress.status == ProblemStatus.SOLVED
+    val hasQualityWarning = detail.verificationStatus.equals("unverified", ignoreCase = true) ||
+        detail.dataQualityStatus.equals("needs-review", ignoreCase = true) ||
+        detail.dataQualityStatus.equals("unverified", ignoreCase = true) ||
+        detail.qualityFlags.isNotEmpty() ||
+        detail.qualityChecks?.solution?.equals("unverified", ignoreCase = true) == true ||
+        detail.qualityChecks?.solution?.equals("needs-review", ignoreCase = true) == true
+
+    val hasExtraMetadata = detail.difficultyScore != null ||
+        detail.estimatedMinutes != null ||
+        detail.interviewFrequency != null ||
+        detail.optimalTimeComplexity != null ||
+        detail.optimalSpaceComplexity != null ||
+        detail.topics.any { !it.equals("dataset", ignoreCase = true) }
 
     Column(
         modifier = Modifier
@@ -413,7 +425,7 @@ private fun ProblemTabContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Metadata badges
+        // Primary metadata row + collapsible secondary details
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -425,22 +437,38 @@ private fun ProblemTabContent(
             if (!detail.hasPythonJudge) {
                 PracticeOnlyBadge()
             }
-            detail.optimalTimeComplexity?.let { MetaChip(label = "Time $it", monospace = true) }
-            detail.optimalSpaceComplexity?.let { MetaChip(label = "Space $it", monospace = true) }
-            detail.topics.filter { !it.equals("dataset", ignoreCase = true) }.forEach { topic ->
-                MetaChip(label = topic)
+            QualityVerificationBadge(
+                verificationStatus = detail.verificationStatus,
+                dataQualityStatus = detail.dataQualityStatus,
+                qualityFlags = detail.qualityFlags
+            )
+            if (hasExtraMetadata) {
+                MonochromePillChip(
+                    selected = showMetadataDetails,
+                    label = if (showMetadataDetails) "Hide Details" else "Details",
+                    leadingIcon = if (showMetadataDetails) AppIcons.ExpandLess else AppIcons.ExpandMore,
+                    onClick = { showMetadataDetails = !showMetadataDetails }
+                )
             }
         }
 
-        if (!detail.hasPythonJudge) {
-            PracticeOnlyBanner(
-                isSolved = state.progress.status == ProblemStatus.SOLVED,
-                onMarkSolved = onMarkPracticeSolved,
-                onOpenScratchpad = onJumpToCode
-            )
+        AnimatedVisibility(visible = showMetadataDetails && hasExtraMetadata) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                detail.difficultyScore?.let { MetaChip(label = "Score $it (est.)", monospace = true) }
+                detail.estimatedMinutes?.let { MetaChip(label = "~${it}m (est.)", monospace = true) }
+                detail.interviewFrequency?.let { MetaChip(label = "Freq $it/10 (est.)", monospace = true) }
+                detail.optimalTimeComplexity?.let { MetaChip(label = "Time $it", monospace = true) }
+                detail.optimalSpaceComplexity?.let { MetaChip(label = "Space $it", monospace = true) }
+                detail.topics.filter { !it.equals("dataset", ignoreCase = true) }.forEach { topic ->
+                    MetaChip(label = topic)
+                }
+            }
         }
 
-        // Problem statement
+        // Problem statement first so the user immediately sees the question
         if (detail.statementMd.isNotBlank()) {
             AsyncMarkdown(content = detail.statementMd)
         }
@@ -481,7 +509,7 @@ private fun ProblemTabContent(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.PlayArrow,
+                                        imageVector = AppIcons.PlayArrow,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.size(14.dp)
@@ -545,9 +573,132 @@ private fun ProblemTabContent(
             }
         }
 
+        // Smart Context Card (warmup, next harder, smart hint, common trap)
+        detail.smartContext?.let { sc ->
+            val hasContent = sc.warmupId != null ||
+                sc.nextHarderIds.isNotEmpty() ||
+                !sc.smartHint.isNullOrBlank() ||
+                !sc.commonTrap.isNullOrBlank() ||
+                sc.patternTags.isNotEmpty()
+            if (hasContent) {
+                SectionHeader("Smart Context")
+                AestheticCard {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        HeuristicDisclaimerRow(
+                            text = "Build-time heuristic progression & cues — not measured facts."
+                        )
+
+                        if (sc.warmupId != null || sc.nextHarderIds.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                sc.warmupId?.let { wId ->
+                                    val wSummary = state.warmupProblem
+                                    MonochromePillChip(
+                                        selected = false,
+                                        label = wSummary?.let { "Warmup: ${it.title} (${it.difficulty})" }
+                                            ?: "Warmup #$wId",
+                                        onClick = { onOpenProblem(wSummary?.slug.orEmpty(), wId) }
+                                    )
+                                }
+                                sc.nextHarderIds.forEach { hId ->
+                                    val hSummary = state.nextHarderProblems.firstOrNull { it.effectiveApiId == hId }
+                                    MonochromePillChip(
+                                        selected = false,
+                                        label = hSummary?.let { "Next Harder: ${it.title} (${it.difficulty})" }
+                                            ?: "Next Harder #$hId",
+                                        onClick = { onOpenProblem(hSummary?.slug.orEmpty(), hId) }
+                                    )
+                                }
+                            }
+                        }
+
+                        if (!sc.smartHint.isNullOrBlank()) {
+                            if (state.isMockMode) {
+                                LockedMockCard("Smart hint is locked during timed mock interviews.")
+                            } else {
+                                OutlinedButton(
+                                    onClick = onToggleSmartHint,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.Lightbulb,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(if (state.showSmartHint) "Hide Smart Hint" else "Reveal Smart Hint")
+                                }
+                                AnimatedVisibility(visible = state.showSmartHint) {
+                                    Text(
+                                        text = sc.smartHint,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+
+                        if (!sc.commonTrap.isNullOrBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = semantics.mediumContainer,
+                                border = BorderStroke(1.dp, semantics.mediumDot.copy(alpha = 0.3f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "Common Trap (Heuristic)",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = semantics.mediumText
+                                    )
+                                    Text(
+                                        text = sc.commonTrap,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+
+                        if (sc.patternTags.isNotEmpty() || !sc.relationBasis.isNullOrBlank()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                sc.patternTags.forEach { tag ->
+                                    MetaChip(label = "$tag (cue)")
+                                }
+                                sc.relationBasis?.takeIf { it.isNotBlank() }?.let { basis ->
+                                    MetaChip(label = "Basis: $basis")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Editorial / Solutions (locked in Mock mode)
         if (detail.solutions.isNotEmpty()) {
             SectionHeader("Editorial")
+            if (detail.qualityChecks?.solution?.equals("unverified", ignoreCase = true) == true ||
+                detail.verificationStatus.equals("unverified", ignoreCase = true)
+            ) {
+                Text(
+                    text = "Warning: Solution verification status is ${detail.qualityChecks?.solution?.ifBlank { detail.verificationStatus } ?: "unverified"}.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = semantics.mediumText
+                )
+            }
             if (state.isMockMode) {
                 LockedMockCard("Editorial and solutions are locked during timed mock interviews.")
             } else {
@@ -559,9 +710,9 @@ private fun ProblemTabContent(
                 ) {
                     Icon(
                         imageVector = if (state.showEditorial) {
-                            Icons.Outlined.VisibilityOff
+                            AppIcons.VisibilityOff
                         } else {
-                            Icons.Outlined.Visibility
+                            AppIcons.Visibility
                         },
                         contentDescription = null
                     )
@@ -602,7 +753,7 @@ private fun ProblemTabContent(
                                                     modifier = Modifier.size(32.dp)
                                                 ) {
                                                     Icon(
-                                                        imageVector = Icons.Outlined.ContentCopy,
+                                                        imageVector = AppIcons.ContentCopy,
                                                         contentDescription = "Copy solution code",
                                                         modifier = Modifier.size(16.dp),
                                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -649,7 +800,7 @@ private fun ProblemTabContent(
                     MonochromePillChip(
                         selected = false,
                         label = "${sim.title} · ${sim.difficulty}",
-                        onClick = { onOpenProblem(sim.slug) }
+                        onClick = { onOpenProblem(sim.slug, sim.effectiveApiId) }
                     )
                 }
             }
@@ -696,6 +847,118 @@ private fun ProblemTabContent(
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text("Save Notes")
+            }
+        }
+
+        // Local solved status toggle & verification notice placed after the problem & study sections
+        AestheticCard(
+            borderColor = if (isSolved) semantics.easyDot.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = if (isSolved) "Marked Solved Locally" else "Track Solved Progress Locally",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (isSolved) semantics.easyText else MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = if (detail.hasPythonJudge) {
+                            "Stored on-device and encoded in solved_bits (ID #${detail.effectiveApiId ?: detail.id})."
+                        } else {
+                            "Practice-only problem — use Scratchpad or mark solved manually."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (!detail.hasPythonJudge) {
+                        OutlinedButton(
+                            onClick = onJumpToCode,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Text("Code")
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = onToggleMarkSolvedLocally,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isSolved) semantics.easyDot.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.CheckCircle,
+                            contentDescription = null,
+                            tint = if (isSolved) semantics.easyText else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (isSolved) "Solved" else "Mark Solved",
+                            color = if (isSolved) semantics.easyText else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
+
+        if (hasQualityWarning) {
+            AestheticCard(
+                borderColor = semantics.mediumDot.copy(alpha = 0.45f),
+                containerColor = semantics.mediumContainer
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.WarningAmber,
+                            contentDescription = null,
+                            tint = semantics.mediumText,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Quality & Verification Notice",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = semantics.mediumText
+                        )
+                    }
+                    val detailsText = buildList {
+                        if (detail.verificationStatus.isNotBlank()) add("Verification: ${detail.verificationStatus}")
+                        if (detail.dataQualityStatus.isNotBlank()) add("Quality: ${detail.dataQualityStatus}")
+                        detail.qualityChecks?.solution?.takeIf { it.isNotBlank() }?.let { add("Solution check: $it") }
+                        if (detail.qualityFlags.isNotEmpty()) add("Flags: ${detail.qualityFlags.joinToString(", ")}")
+                    }.joinToString(" · ")
+                    Text(
+                        text = detailsText.ifBlank { "Some fields or solutions for this problem are unverified." },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = semantics.mediumText
+                    )
+                }
             }
         }
     }
@@ -777,7 +1040,7 @@ private fun CodeTabContent(
                         modifier = Modifier.size(36.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.ContentCopy,
+                            imageVector = AppIcons.ContentCopy,
                             contentDescription = "Copy code",
                             modifier = Modifier.size(17.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -891,7 +1154,7 @@ private fun CodeTabContent(
                             .weight(1f)
                             .heightIn(min = 48.dp)
                     ) {
-                        Icon(Icons.Outlined.PlayArrow, contentDescription = null)
+                        Icon(AppIcons.PlayArrow, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
                         Text(
                             if (state.useCustomInput || !detail.hasPythonJudge) "Run Custom" else "Run Examples"
@@ -904,7 +1167,7 @@ private fun CodeTabContent(
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                         ) {
-                            Icon(Icons.Outlined.Publish, contentDescription = null)
+                            Icon(AppIcons.Publish, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
                             Text("Submit", style = MaterialTheme.typography.labelLarge)
                         }
@@ -1016,7 +1279,7 @@ private fun OutputTabContent(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Icon(Icons.Outlined.Refresh, contentDescription = null)
+                    Icon(AppIcons.Refresh, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("Run Again")
                 }
@@ -1203,7 +1466,7 @@ private fun CaseResultCard(
                 )
                 if (isHiddenFailing) {
                     TextButton(onClick = onToggleReveal) {
-                        Icon(Icons.Outlined.Visibility, contentDescription = null)
+                        Icon(AppIcons.Visibility, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
                         Text("Reveal failing input")
                     }
@@ -1211,7 +1474,7 @@ private fun CaseResultCard(
             } else {
                 if (caseResult.hidden && isRevealed) {
                     TextButton(onClick = onToggleReveal) {
-                        Icon(Icons.Outlined.VisibilityOff, contentDescription = null)
+                        Icon(AppIcons.VisibilityOff, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
                         Text("Hide input")
                     }
@@ -1365,49 +1628,6 @@ private fun FsrsReviewBar(
 }
 
 @Composable
-private fun PracticeOnlyBanner(
-    isSolved: Boolean,
-    onMarkSolved: () -> Unit,
-    onOpenScratchpad: () -> Unit
-) {
-    AestheticCard {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = "Practice-only problem",
-                style = MaterialTheme.typography.titleSmall
-            )
-            Text(
-                text = "Automated Python test verification is unavailable for this problem. Use the scratchpad for custom tests or mark it solved after reviewing.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = onOpenScratchpad,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Scratchpad")
-                }
-                Button(
-                    onClick = onMarkSolved,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Icon(Icons.Outlined.CheckCircle, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (isSolved) "Solved" else "Mark Solved")
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun LockedMockCard(message: String) {
     AestheticCard {
         Row(
@@ -1416,7 +1636,7 @@ private fun LockedMockCard(message: String) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.Outlined.Lock,
+                imageVector = AppIcons.Lock,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )

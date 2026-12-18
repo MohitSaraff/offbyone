@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -141,6 +142,100 @@ fun PracticeOnlyBadge(
             maxLines = 1,
             softWrap = false,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@Composable
+fun QualityVerificationBadge(
+    verificationStatus: String,
+    dataQualityStatus: String,
+    qualityFlags: List<String> = emptyList(),
+    modifier: Modifier = Modifier
+) {
+    val semantics = LocalSemanticColors.current
+    val isWarning = verificationStatus.equals("unverified", ignoreCase = true) ||
+        dataQualityStatus.equals("needs-review", ignoreCase = true) ||
+        dataQualityStatus.equals("unverified", ignoreCase = true) ||
+        qualityFlags.isNotEmpty()
+    val isVerified = verificationStatus.contains("verified", ignoreCase = true) && !isWarning
+
+    if (!isWarning && !isVerified && verificationStatus.isBlank() && dataQualityStatus.isBlank()) {
+        return
+    }
+
+    val label = when {
+        isWarning && qualityFlags.isNotEmpty() -> "Review · ${qualityFlags.size} flag(s)"
+        verificationStatus.equals("unverified", ignoreCase = true) -> "Unverified"
+        dataQualityStatus.equals("needs-review", ignoreCase = true) -> "Needs Review"
+        isVerified -> "Verified"
+        else -> verificationStatus.ifBlank { dataQualityStatus }
+    }
+
+    val (bg, fg, border) = when {
+        isWarning -> Triple(semantics.mediumContainer, semantics.mediumText, semantics.mediumDot.copy(alpha = 0.35f))
+        isVerified -> Triple(semantics.easyContainer, semantics.easyText, semantics.easyDot.copy(alpha = 0.3f))
+        else -> Triple(
+            MaterialTheme.colorScheme.surfaceContainerHigh,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            MaterialTheme.colorScheme.outlineVariant
+        )
+    }
+
+    Surface(
+        modifier = modifier,
+        shape = PillShape,
+        color = bg,
+        border = BorderStroke(1.dp, border),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = when {
+                    isWarning -> AppIcons.WarningAmber
+                    isVerified -> AppIcons.Verified
+                    else -> AppIcons.Info
+                },
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(13.dp)
+            )
+            Text(
+                text = label,
+                color = fg,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+@Composable
+fun HeuristicDisclaimerRow(
+    text: String,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(
+            imageVector = AppIcons.Info,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(14.dp)
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

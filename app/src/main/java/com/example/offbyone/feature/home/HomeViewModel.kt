@@ -7,10 +7,11 @@ import com.example.offbyone.core.database.AttemptLogEntity
 import com.example.offbyone.data.preferences.AppPreferences
 import com.example.offbyone.data.repository.CatalogRepository
 import com.example.offbyone.data.repository.UserDataRepository
+import com.example.offbyone.domain.model.ApiManifest
 import com.example.offbyone.domain.model.DailyChallenge
 import com.example.offbyone.domain.model.ManifestInfo
-import com.example.offbyone.domain.model.ProblemStatus
 import com.example.offbyone.domain.model.ProblemSummary
+import com.example.offbyone.domain.model.SmartAnalysis
 import com.example.offbyone.domain.model.SyncState
 import com.example.offbyone.domain.model.UserProgress
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -20,14 +21,17 @@ import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @Immutable
@@ -44,11 +48,17 @@ data class HomeUiState(
     val solvedTotalCount: Int = 0,
     val streakDays: Int = 0,
     val dailyChallenge: DailyChallenge? = null,
+    val isDailyLoading: Boolean = false,
+    val dailyError: String? = null,
+    val smartAnalysis: SmartAnalysis? = null,
+    val isSmartLoading: Boolean = false,
+    val smartError: String? = null,
     val continueProblem: ProblemSummary? = null,
     val continueProgress: UserProgress? = null,
     val dueReviews: List<DueReviewItem> = emptyList(),
-    val judgedCandidateSlugs: List<String> = emptyList(),
+    val hasJudgedProblems: Boolean = false,
     val manifest: ManifestInfo? = null,
+    val apiManifest: ApiManifest? = null,
     val syncState: SyncState = SyncState.Idle
 )
 
@@ -60,6 +70,8 @@ class HomeViewModel @Inject constructor(
     private val appPreferences: AppPreferences,
     private val clock: Clock
 ) : ViewModel() {
+
+    private val dynamicState = MutableStateFlow(DynamicHomeBundle())
 
     private val continueProblemFlow = appPreferences.lastOpenedSlug.flatMapLatest { slug ->
         if (slug.isNullOrBlank()) {
@@ -94,56 +106,58 @@ class HomeViewModel @Inject constructor(
     private val catalogFlow = combine(
         catalogRepository.observeManifest(),
         catalogRepository.observeDailyChallenge(),
-        catalogRepository.syncState
-    ) { manifest, daily, syncState ->
-        Triple(manifest, daily, syncState)
+        catalogRepository.syncState,
+        catalogRepository.apiManifest
+    ) { manifest, daily, syncState, apiManifest ->
+        CatalogBundle(manifest, daily, syncState, apiManifest)
     }
 
-    private val judgedCandidatesFlow = combine(
-        catalogRepository.observeProblems(
-            query = "",
-            judgeOnly = true,
-            difficulty = null,
-            pattern = null,
-            bookmarkedOnly = false,
-            statusFilter = null
-        ),
-        userDataRepository.observeAllProgress()
-    ) { judgedProblems, progressMap ->
-        val solvedTotal = progressMap.values.count { it.status == ProblemStatus.SOLVED }
-        val unsolved = judgedProblems
-            .filter { progressMap[it.slug]?.status != ProblemStatus.SOLVED }
-            .map { it.slug }
-        val candidates = if (unsolved.isNotEmpty()) unsolved else judgedProblems.map { it.slug }
-        solvedTotal to candidates
+    private val solvedAndJudgedFlow = combine(
+        userDataRepository.observeSolvedCount(),
+        catalogRepository.observeHasJudgedProblems()
+    ) { solvedTotal, hasJudged ->
+        solvedTotal to hasJudged
     }
 
-    val uiState: StateFlow<HomeUiState> = combine(
+    private val baseDataFlow = combine(
         prefsFlow,
         catalogFlow,
         dueReviewItemsFlow,
         userDataRepository.observeAllAttempts(),
-        judgedCandidatesFlow
-    ) { prefs, catalog, dueReviews, attempts, solvedAndCandidates ->
+        solvedAndJudgedFlow
+    ) { prefs, catalog, dueReviews, attempts, solvedAndJudged ->
+        BaseHomeBundle(prefs, catalog, dueReviews, attempts, solvedAndJudged)
+    }
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        baseDataFlow,
+        dynamicState
+    ) { base, dynamic ->
         val todayEpochDay = Instant.ofEpochMilli(clock.millis())
             .atZone(ZoneId.systemDefault())
             .toLocalDate()
             .toEpochDay()
-        val (streak, todaySolved) = computeStreakAndTodaySolved(attempts, todayEpochDay)
+        val (streak, todaySolved) = computeStreakAndTodaySolved(base.attempts, todayEpochDay)
 
         HomeUiState(
-            selectedAudience = prefs.first,
-            dailyGoal = prefs.second,
+            selectedAudience = base.prefs.first,
+            dailyGoal = base.prefs.second,
             todaySolvedCount = todaySolved,
-            solvedTotalCount = solvedAndCandidates.first,
+            solvedTotalCount = base.solvedAndJudged.first,
             streakDays = streak,
-            dailyChallenge = catalog.second,
-            continueProblem = prefs.third.first,
-            continueProgress = prefs.third.second,
-            dueReviews = dueReviews,
-            judgedCandidateSlugs = solvedAndCandidates.second,
-            manifest = catalog.first,
-            syncState = catalog.third
+            dailyChallenge = base.catalog.daily,
+            isDailyLoading = dynamic.isDailyLoading,
+            dailyError = dynamic.dailyError,
+            smartAnalysis = dynamic.smartAnalysis,
+            isSmartLoading = dynamic.isSmartLoading,
+            smartError = dynamic.smartError,
+            continueProblem = base.prefs.third.first,
+            continueProgress = base.prefs.third.second,
+            dueReviews = base.dueReviews,
+            hasJudgedProblems = base.solvedAndJudged.second,
+            manifest = base.catalog.manifest,
+            apiManifest = base.catalog.apiManifest,
+            syncState = base.catalog.syncState
         )
     }
         .flowOn(Dispatchers.Default)
@@ -153,12 +167,29 @@ class HomeViewModel @Inject constructor(
             initialValue = HomeUiState()
         )
 
-    fun pickRandomJudgedSlug(): String? {
-        val candidates = uiState.value.judgedCandidateSlugs
-        if (candidates.isEmpty()) return null
-        val currentSlug = uiState.value.continueProblem?.slug
-        val filtered = candidates.filter { it != currentSlug }
-        return (if (filtered.isNotEmpty()) filtered else candidates).random()
+    private var latestSolvedIds: Set<Int> = emptySet()
+
+    init {
+        refreshDailyAndManifest()
+        viewModelScope.launch {
+            catalogRepository.observeSolvedApiIds()
+                .distinctUntilChanged()
+                .collect { solvedIds ->
+                    latestSolvedIds = solvedIds
+                    refreshSmartAnalysis(solvedIds)
+                }
+        }
+    }
+
+    fun openRandomJudgedProblem(onPicked: (String) -> Unit) {
+        viewModelScope.launch {
+            val slug = catalogRepository.pickRandomJudgedSlug(
+                excludedSlug = uiState.value.continueProblem?.slug
+            )
+            if (slug != null) {
+                onPicked(slug)
+            }
+        }
     }
 
     fun setAudience(audience: String) {
@@ -171,7 +202,84 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             catalogRepository.syncIfNeeded(force = true)
         }
+        refreshDailyAndManifest(forceManifest = true)
+        refreshSmartAnalysis(latestSolvedIds)
     }
+
+    fun retryDaily() {
+        refreshDailyAndManifest()
+    }
+
+    fun retrySmartAnalysis() {
+        refreshSmartAnalysis(latestSolvedIds)
+    }
+
+    private fun refreshDailyAndManifest(forceManifest: Boolean = false) {
+        viewModelScope.launch {
+            dynamicState.update { it.copy(isDailyLoading = true, dailyError = null) }
+            catalogRepository.fetchApiDaily()
+                .onSuccess {
+                    dynamicState.update { it.copy(isDailyLoading = false, dailyError = null) }
+                }
+                .onFailure { err ->
+                    dynamicState.update {
+                        it.copy(
+                            isDailyLoading = false,
+                            dailyError = err.message ?: "Unable to fetch daily challenge"
+                        )
+                    }
+                }
+            catalogRepository.fetchApiManifest(forceRefresh = forceManifest)
+        }
+    }
+
+    private fun refreshSmartAnalysis(solvedIds: Collection<Int>) {
+        viewModelScope.launch {
+            dynamicState.update { it.copy(isSmartLoading = true, smartError = null) }
+            catalogRepository.fetchSmartAnalyze(
+                solvedApiIds = solvedIds,
+                recommendationLimit = 5
+            ).onSuccess { analysis ->
+                dynamicState.update {
+                    it.copy(
+                        smartAnalysis = analysis,
+                        isSmartLoading = false,
+                        smartError = null
+                    )
+                }
+            }.onFailure { err ->
+                dynamicState.update {
+                    it.copy(
+                        isSmartLoading = false,
+                        smartError = err.message ?: "Unable to load smart recommendations"
+                    )
+                }
+            }
+        }
+    }
+
+    private data class CatalogBundle(
+        val manifest: ManifestInfo?,
+        val daily: DailyChallenge?,
+        val syncState: SyncState,
+        val apiManifest: ApiManifest?
+    )
+
+    private data class BaseHomeBundle(
+        val prefs: Triple<String, Int, Pair<ProblemSummary?, UserProgress?>>,
+        val catalog: CatalogBundle,
+        val dueReviews: List<DueReviewItem>,
+        val attempts: List<AttemptLogEntity>,
+        val solvedAndJudged: Pair<Int, Boolean>
+    )
+
+    private data class DynamicHomeBundle(
+        val isDailyLoading: Boolean = false,
+        val dailyError: String? = null,
+        val smartAnalysis: SmartAnalysis? = null,
+        val isSmartLoading: Boolean = false,
+        val smartError: String? = null
+    )
 
     companion object {
         fun computeStreakAndTodaySolved(

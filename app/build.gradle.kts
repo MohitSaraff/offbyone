@@ -23,18 +23,71 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        buildConfigField("String", "API_BASE_URL", "\"https://dsa-api-ten.vercel.app/\"")
+        val requestedAbis = providers.gradleProperty("ABI_FILTERS").orNull
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.takeIf { it.isNotEmpty() }
+            ?: listOf("arm64-v8a", "x86_64")
 
         ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
+            abiFilters += requestedAbis
         }
     }
 
+    androidResources {
+        localeFilters += listOf("en")
+    }
+
+    bundle {
+        abi {
+            enableSplit = true
+        }
+        density {
+            enableSplit = true
+        }
+        language {
+            enableSplit = true
+        }
+    }
+
+    packaging {
+        resources {
+            excludes += listOf(
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "META-INF/AL2.0",
+                "META-INF/LGPL2.1",
+                "DebugProbesKt.bin",
+                "kotlin-tooling-metadata.json"
+            )
+        }
+    }
+
+    val defaultBaseUrl = "https://dsa-api-ten.vercel.app/"
+    fun normalizeBaseUrl(raw: String): String {
+        val trimmed = raw.trim().ifEmpty { defaultBaseUrl }
+        return if (trimmed.endsWith("/")) trimmed else "$trimmed/"
+    }
+    val commonBaseUrl = providers.gradleProperty("API_BASE_URL").orNull
+    val devBaseUrl = normalizeBaseUrl(
+        providers.gradleProperty("API_BASE_URL_DEV").orNull ?: commonBaseUrl ?: defaultBaseUrl
+    )
+    val prodBaseUrl = normalizeBaseUrl(
+        providers.gradleProperty("API_BASE_URL_PROD").orNull ?: commonBaseUrl ?: defaultBaseUrl
+    )
+
     buildTypes {
+        debug {
+            buildConfigField("String", "API_BASE_URL", "\"$devBaseUrl\"")
+            buildConfigField("String", "API_ENVIRONMENT", "\"development\"")
+        }
         release {
+            isShrinkResources = true
+            buildConfigField("String", "API_BASE_URL", "\"$prodBaseUrl\"")
+            buildConfigField("String", "API_ENVIRONMENT", "\"production\"")
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
     }
@@ -72,7 +125,6 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)

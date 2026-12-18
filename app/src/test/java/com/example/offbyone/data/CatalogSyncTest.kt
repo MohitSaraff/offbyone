@@ -81,7 +81,8 @@ class CatalogSyncTest {
                     "/data/roadmaps.json" -> MockResponse().setBody(readFixture("roadmaps.json"))
                     "/data/drills/pattern-sprint.json" -> MockResponse().setBody(readFixture("pattern-sprint.json"))
                     "/data/drills/parsons.json" -> MockResponse().setBody(readFixture("parsons.json"))
-                    "/daily" -> MockResponse().setBody(readFixture("daily.json"))
+                    "/daily" -> MockResponse().setBody("""{"ok":true,"data":${readFixture("daily.json")}}""")
+                    "/api/manifest" -> MockResponse().setBody("""{"ok":true,"data":{"api_version":"1","dataset_version":1,"generated_at":"2026-12-17","total_problems":3907}}""")
                     else -> MockResponse().setResponseCode(404)
                 }
             }
@@ -119,7 +120,8 @@ class CatalogSyncTest {
                     "/data/roadmaps.json" -> MockResponse().setBody(readFixture("roadmaps.json"))
                     "/data/drills/pattern-sprint.json" -> MockResponse().setBody(readFixture("pattern-sprint.json"))
                     "/data/drills/parsons.json" -> MockResponse().setBody(readFixture("parsons.json"))
-                    "/daily" -> MockResponse().setBody(readFixture("daily.json"))
+                    "/daily" -> MockResponse().setBody("""{"ok":true,"data":${readFixture("daily.json")}}""")
+                    "/api/manifest" -> MockResponse().setBody("""{"ok":true,"data":{"api_version":"1","dataset_version":1,"generated_at":"2026-12-17","total_problems":3907}}""")
                     else -> MockResponse().setResponseCode(404)
                 }
             }
@@ -180,13 +182,15 @@ class CatalogSyncTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 lastRequestPath = request.path.orEmpty()
                 return when {
-                    lastRequestPath.startsWith("/random") -> MockResponse().setBody(readFixture("random.json"))
+                    lastRequestPath.startsWith("/random") ->
+                        MockResponse().setBody("""{"ok":true,"data":${readFixture("random.json")}}""")
                     lastRequestPath == "/data/manifest.json" -> MockResponse().setBody(readFixture("manifest.json"))
                     lastRequestPath == "/data/index.json" -> MockResponse().setBody(readFixture("index.json"))
                     lastRequestPath == "/data/roadmaps.json" -> MockResponse().setBody(readFixture("roadmaps.json"))
                     lastRequestPath == "/data/drills/pattern-sprint.json" -> MockResponse().setBody(readFixture("pattern-sprint.json"))
                     lastRequestPath == "/data/drills/parsons.json" -> MockResponse().setBody(readFixture("parsons.json"))
-                    lastRequestPath == "/daily" -> MockResponse().setBody(readFixture("daily.json"))
+                    lastRequestPath == "/daily" ->
+                        MockResponse().setBody("""{"ok":true,"data":${readFixture("daily.json")}}""")
                     else -> MockResponse().setResponseCode(404)
                 }
             }
@@ -243,14 +247,38 @@ private class FakeCatalogDao : CatalogDao {
     override suspend fun getManifest(): ManifestMetadataEntity? = manifest.value
     override suspend fun getProblemCount(): Int = summaries.value.size
     override suspend fun getJudgedProblemCount(): Int = summaries.value.count { it.hasPythonJudge }
+    override fun observeJudgedProblemCount(): Flow<Int> =
+        summaries.map { list -> list.count { it.hasPythonJudge } }
+    override fun observeJudgedDifficultyCounts(): Flow<List<CatalogDao.DifficultyJudgeCountTuple>> =
+        summaries.map { list ->
+            list.filter { it.hasPythonJudge }
+                .groupingBy { it.difficulty }
+                .eachCount()
+                .map { (d, t) -> CatalogDao.DifficultyJudgeCountTuple(d, t) }
+        }
+    override suspend fun getProblemMetaBySlugs(slugs: List<String>): List<CatalogDao.SlugMetaTuple> =
+        summaries.value.filter { it.slug in slugs }
+            .map { CatalogDao.SlugMetaTuple(it.slug, it.difficulty, it.pattern) }
+    override suspend fun getRandomUnsolvedJudgedSlug(excludedSlug: String?): String? =
+        summaries.value.firstOrNull { it.hasPythonJudge && it.slug != excludedSlug }?.slug
+    override suspend fun getRandomJudgedSlug(excludedSlug: String?): String? =
+        summaries.value.firstOrNull { it.hasPythonJudge && it.slug != excludedSlug }?.slug
     override suspend fun getProblemsBySlugs(slugs: List<String>): List<ProblemSummaryEntity> =
         summaries.value.filter { it.slug in slugs }
+
+    override suspend fun getProblemByApiId(apiId: Int): ProblemSummaryEntity? =
+        summaries.value.firstOrNull { it.apiId == apiId }
+
+    override suspend fun getProblemsByApiIds(apiIds: List<Int>): List<ProblemSummaryEntity> =
+        summaries.value.filter { it.apiId != null && it.apiId in apiIds }
 
     override suspend fun getProblemSummary(slug: String): ProblemSummaryEntity? =
         summaries.value.firstOrNull { it.slug == slug }
 
     override fun observeProblemSummary(slug: String): Flow<ProblemSummaryEntity?> =
         summaries.map { list -> list.firstOrNull { it.slug == slug } }
+
+    override fun observeSolvedApiIds(): Flow<List<Int>> = MutableStateFlow(emptyList())
 
     override suspend fun filterExistingSlugs(slugs: List<String>): List<String> {
         val all = summaries.value.map { it.slug }.toSet()
@@ -294,6 +322,9 @@ private class FakeCatalogDao : CatalogDao {
         details.map { it[slug] }
 
     override suspend fun getProblemDetail(slug: String): ProblemDetailEntity? = details.value[slug]
+
+    override suspend fun getProblemDetailByApiId(apiId: Int): ProblemDetailEntity? =
+        details.value.values.firstOrNull { it.apiId == apiId }
 
     override fun observeCachedProblemSlugs(): Flow<List<String>> =
         details.map { map -> map.values.filter { !it.isStale }.map { it.slug } }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Typeface
 import android.view.ViewGroup
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,11 +15,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Redo
-import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +42,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.example.offbyone.core.ui.components.AppIcons
+import com.example.offbyone.core.ui.theme.LocalSemanticColors
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.langs.textmate.TextMateColorScheme
 import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
@@ -51,29 +53,39 @@ import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
 import io.github.rosemoe.sora.langs.textmate.registry.model.ThemeModel
 import io.github.rosemoe.sora.langs.textmate.registry.provider.AssetsFileResolver
 import io.github.rosemoe.sora.widget.CodeEditor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.eclipse.tm4e.core.registry.IThemeSource
 
 private object SoraTextMateBootstrap {
     @Volatile
     private var initialized = false
+    private val initMutex = Mutex()
 
     private const val THEME_DARK = "darcula"
     private const val THEME_LIGHT = "quietlight"
 
-    @Synchronized
-    fun ensureInitialized(context: Context, isDark: Boolean) {
-        if (!initialized) {
-            FileProviderRegistry.getInstance()
-                .addFileProvider(AssetsFileResolver(context.applicationContext.assets))
+    fun isInitialized(): Boolean = initialized
 
-            val themeRegistry = ThemeRegistry.getInstance()
-            loadTheme(themeRegistry, "textmate/themes/darcula.json", THEME_DARK, isDark = true)
-            loadTheme(themeRegistry, "textmate/themes/quietlight.json", THEME_LIGHT, isDark = false)
+    suspend fun ensureInitialized(context: Context, isDark: Boolean) {
+        initMutex.withLock {
+            withContext(Dispatchers.IO) {
+                if (!initialized) {
+                    FileProviderRegistry.getInstance()
+                        .addFileProvider(AssetsFileResolver(context.applicationContext.assets))
 
-            GrammarRegistry.getInstance().loadGrammars("textmate/languages.json")
-            initialized = true
+                    val themeRegistry = ThemeRegistry.getInstance()
+                    loadTheme(themeRegistry, "textmate/themes/darcula.json", THEME_DARK, isDark = true)
+                    loadTheme(themeRegistry, "textmate/themes/quietlight.json", THEME_LIGHT, isDark = false)
+
+                    GrammarRegistry.getInstance().loadGrammars("textmate/languages.json")
+                    initialized = true
+                }
+                ThemeRegistry.getInstance().setTheme(if (isDark) THEME_DARK else THEME_LIGHT)
+            }
         }
-        ThemeRegistry.getInstance().setTheme(if (isDark) THEME_DARK else THEME_LIGHT)
     }
 
     private fun loadTheme(
@@ -131,13 +143,14 @@ fun SoraPythonEditor(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val semantics = LocalSemanticColors.current
     val latestOnCodeChanged by rememberUpdatedState(onCodeChanged)
     var editorInstance by remember { mutableStateOf<CodeEditor?>(null) }
+    var textMateReady by remember { mutableStateOf(SoraTextMateBootstrap.isInitialized()) }
 
-    SoraTextMateBootstrap.ensureInitialized(context, isDarkTheme)
-
-    LaunchedEffect(isDarkTheme, editorInstance) {
+    LaunchedEffect(context, isDarkTheme) {
         SoraTextMateBootstrap.ensureInitialized(context, isDarkTheme)
+        textMateReady = true
         editorInstance?.colorScheme = TextMateColorScheme.create(ThemeRegistry.getInstance())
     }
 
@@ -166,10 +179,21 @@ fun SoraPythonEditor(
         }
     }
 
+    if (!textMateReady) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(semantics.codeSurface),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+        }
+        return
+    }
+
     AndroidView(
         modifier = modifier.fillMaxSize(),
         factory = { ctx ->
-            SoraTextMateBootstrap.ensureInitialized(ctx, isDarkTheme)
             CodeEditor(ctx).apply {
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -233,7 +257,7 @@ fun PythonSymbolAccessoryBar(
                     }
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Undo,
+                        imageVector = AppIcons.Undo,
                         contentDescription = "Undo edit",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -245,7 +269,7 @@ fun PythonSymbolAccessoryBar(
                     }
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Redo,
+                        imageVector = AppIcons.Redo,
                         contentDescription = "Redo edit",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -264,7 +288,7 @@ fun PythonSymbolAccessoryBar(
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 controller.insertSymbol(symbol)
                             },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = if (isTab) {
                                 MaterialTheme.colorScheme.primaryContainer
                             } else {

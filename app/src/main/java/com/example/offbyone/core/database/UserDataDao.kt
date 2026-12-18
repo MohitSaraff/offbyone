@@ -31,6 +31,18 @@ interface UserDataDao {
     @Query("SELECT * FROM user_progress WHERE nextReviewAt IS NOT NULL AND nextReviewAt <= :nowMillis ORDER BY nextReviewAt ASC")
     fun observeDueReviews(nowMillis: Long): Flow<List<UserProgressEntity>>
 
+    @Query("SELECT DISTINCT apiId FROM user_progress WHERE status = 'solved' AND apiId IS NOT NULL")
+    fun observeSolvedApiIdsDirect(): Flow<List<Int>>
+
+    @Query("SELECT COUNT(*) FROM user_progress WHERE status = 'solved'")
+    fun observeSolvedCount(): Flow<Int>
+
+    @Query("SELECT DISTINCT apiId FROM user_progress WHERE status = 'solved' AND apiId IS NOT NULL")
+    suspend fun getSolvedApiIdsDirect(): List<Int>
+
+    @Query("UPDATE user_progress SET apiId = :apiId WHERE slug = :slug AND apiId IS NULL")
+    suspend fun updateProgressApiId(slug: String, apiId: Int)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertProgress(progress: UserProgressEntity)
 

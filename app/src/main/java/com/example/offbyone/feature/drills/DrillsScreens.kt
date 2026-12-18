@@ -1,11 +1,10 @@
 package com.example.offbyone.feature.drills
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,29 +22,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.FormatIndentDecrease
-import androidx.compose.material.icons.automirrored.outlined.FormatIndentIncrease
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.DragIndicator
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.CircularProgressIndicator
+import com.example.offbyone.core.ui.components.AppIcons
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,6 +60,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -76,7 +68,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
@@ -97,23 +88,28 @@ import kotlin.math.roundToInt
 @Composable
 fun PatternSprintScreen(
     drillId: String?,
+    topic: String? = null,
     onBack: () -> Unit,
-    onOpenProblem: (String) -> Unit,
+    onOpenProblem: (String, Int?) -> Unit,
     viewModel: PatternSprintViewModel = hiltViewModel(
-        key = "sprint_${drillId ?: "default"}",
+        key = "sprint_${drillId ?: "default"}_${topic ?: "all"}",
         creationCallback = { factory: PatternSprintViewModel.Factory ->
-            factory.create(drillId)
+            factory.create(initialDrillId = drillId, initialTopic = topic)
         }
     )
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val semantics = LocalSemanticColors.current
     val haptics = LocalHapticFeedback.current
+    var topicMenuExpanded by remember { mutableStateOf(false) }
+
     val timerFraction by animateFloatAsState(
         targetValue = (state.secondsRemaining / 60f).coerceIn(0f, 1f),
         animationSpec = tween(durationMillis = 350),
         label = "sprintTimer"
     )
+    val selectedTopicLabel = state.availableTopics
+        .firstOrNull { it.id == state.selectedTopic }?.label ?: state.selectedTopic
 
     Scaffold(
         contentWindowInsets = WindowInsets(0.dp),
@@ -123,13 +119,15 @@ fun PatternSprintScreen(
                 title = {
                     Column {
                         Text("Pattern Sprint", style = MaterialTheme.typography.titleLarge)
-                        if (state.drills.isNotEmpty()) {
+                        if (state.items.isNotEmpty()) {
                             Text(
-                                text = "Drill ${state.currentIndex + 1} of ${state.drills.size}",
+                                text = "Item ${state.currentIndex + 1} of ${state.items.size} · seed ${state.seed}",
                                 style = MonoTabularStyle.copy(
                                     fontSize = MaterialTheme.typography.labelSmall.fontSize
                                 ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -137,13 +135,13 @@ fun PatternSprintScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = AppIcons.ArrowBack,
                             contentDescription = "Navigate back"
                         )
                     }
                 },
                 actions = {
-                    if (state.currentDrill != null) {
+                    if (state.currentItem != null) {
                         val urgent = state.secondsRemaining <= 10 && !state.isSubmitted
                         Surface(
                             shape = RoundedCornerShape(999.dp),
@@ -162,7 +160,7 @@ fun PatternSprintScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Timer,
+                                    imageVector = AppIcons.Timer,
                                     contentDescription = "Remaining time",
                                     modifier = Modifier.size(15.dp),
                                     tint = if (urgent) semantics.wa else semantics.streakText
@@ -185,70 +183,142 @@ fun PatternSprintScreen(
             )
         }
     ) { innerPadding ->
-        when {
-            state.isLoading -> {
-                Box(
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = innerPadding.calculateTopPadding())
+        ) {
+            if (state.currentItem != null) {
+                LinearProgressIndicator(
+                    progress = { timerFraction },
+                    color = if (state.secondsRemaining <= 10 && !state.isSubmitted) {
+                        semantics.wa
+                    } else {
+                        semantics.streakAccent
+                    },
+                    trackColor = MaterialTheme.colorScheme.outlineVariant,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        trackColor = MaterialTheme.colorScheme.outlineVariant
-                    )
-                }
+                        .fillMaxWidth()
+                        .height(4.dp)
+                )
             }
 
-            state.currentDrill == null -> {
-                Box(
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Filter Row (Topic, Difficulty, New Seed)
+                Row(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "No pattern drills available. Sync the catalog first.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Box {
+                        MonochromePillChip(
+                            selected = state.selectedTopic != null,
+                            label = selectedTopicLabel ?: "All Topics",
+                            leadingIcon = AppIcons.FilterList,
+                            onClick = { topicMenuExpanded = true }
+                        )
+                        DropdownMenu(
+                            expanded = topicMenuExpanded,
+                            onDismissRequest = { topicMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("All topics") },
+                                onClick = {
+                                    viewModel.setTopic(null)
+                                    topicMenuExpanded = false
+                                }
+                            )
+                            state.availableTopics.forEach { t ->
+                                DropdownMenuItem(
+                                    text = { Text(t.label) },
+                                    onClick = {
+                                        viewModel.setTopic(t.id)
+                                        topicMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    listOf("Easy", "Medium", "Hard").forEach { diff ->
+                        MonochromePillChip(
+                            selected = state.selectedDifficulty == diff,
+                            label = diff,
+                            onClick = { viewModel.setDifficulty(diff) }
+                        )
+                    }
+
+                    MonochromePillChip(
+                        selected = false,
+                        label = "New Seed",
+                        leadingIcon = AppIcons.Casino,
+                        onClick = viewModel::newSeedBatch
                     )
                 }
-            }
 
-            else -> {
-                val drill = state.currentDrill ?: return@Scaffold
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = innerPadding.calculateTopPadding())
-                ) {
-                    LinearProgressIndicator(
-                        progress = { timerFraction },
-                        color = if (state.secondsRemaining <= 10 && !state.isSubmitted) {
-                            semantics.wa
-                        } else {
-                            semantics.streakAccent
-                        },
-                        trackColor = MaterialTheme.colorScheme.outlineVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                    )
+                when {
+                    state.isLoading -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                trackColor = MaterialTheme.colorScheme.outlineVariant
+                            )
+                        }
+                    }
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .navigationBarsPadding()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Drill quick switcher (LazyRow so 3,900+ drills compose lazily)
-                        if (state.drills.size > 1) {
+                    state.errorMessage != null || state.currentItem == null -> {
+                        AestheticCard(borderColor = semantics.hardDot.copy(alpha = 0.45f)) {
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.CloudOff,
+                                    contentDescription = null,
+                                    tint = semantics.hardText,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                                Text(
+                                    text = "Pattern Sprint unavailable",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    text = state.errorMessage ?: "No drills returned for these filters.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                TactileButton(onClick = { viewModel.loadBatch() }) {
+                                    Icon(AppIcons.Refresh, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Retry", style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        val item = state.currentItem!!
+
+                        // Drill quick switcher
+                        if (state.items.size > 1) {
                             val chipListState = rememberLazyListState()
                             LaunchedEffect(state.currentIndex) {
-                                if (state.currentIndex in state.drills.indices) {
+                                if (state.currentIndex in state.items.indices) {
                                     chipListState.animateScrollToItem(state.currentIndex)
                                 }
                             }
@@ -258,8 +328,9 @@ fun PatternSprintScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 itemsIndexed(
-                                    items = state.drills,
-                                    key = { idx, item -> "${idx}_${item.id}" }
+                                    items = state.items,
+                                    key = { idx, p -> "${idx}_${p.id}" },
+                                    contentType = { _, _ -> "sprint_chip" }
                                 ) { idx, _ ->
                                     MonochromePillChip(
                                         selected = idx == state.currentIndex,
@@ -270,22 +341,22 @@ fun PatternSprintScreen(
                             }
                         }
 
-                        // Title + Difficulty (NEVER show drill.promptSummaryMd before submit!)
+                        // Title + Difficulty
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = drill.title,
+                                text = item.title,
                                 style = MaterialTheme.typography.titleLarge,
                                 modifier = Modifier.weight(1f)
                             )
                             Spacer(Modifier.width(8.dp))
-                            DifficultyBadge(difficulty = drill.difficulty)
+                            DifficultyBadge(difficulty = item.difficulty)
                         }
 
-                        // Problem Statement from ProblemDetail
+                        // Problem Statement fetched from /api/problems/{id}
                         AestheticCard {
                             Column(
                                 modifier = Modifier.padding(16.dp),
@@ -304,7 +375,7 @@ fun PatternSprintScreen(
                                             modifier = Modifier.fillMaxWidth()
                                         )
                                         Text(
-                                            text = "Loading full problem statement…",
+                                            text = "Loading problem statement…",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -317,96 +388,47 @@ fun PatternSprintScreen(
                                     else -> {
                                         Text(
                                             text = state.statementOfflineError
-                                                ?: "Problem statement not cached offline yet.",
+                                                ?: "Problem statement unavailable.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         TextButton(onClick = viewModel::retryFetchStatement) {
-                                            Icon(Icons.Outlined.Refresh, contentDescription = null)
+                                            Icon(AppIcons.Refresh, contentDescription = null)
                                             Spacer(Modifier.width(4.dp))
-                                            Text("Fetch Statement")
+                                            Text("Retry Statement")
                                         }
                                     }
                                 }
 
-                                if (drill.constraintsMd.isNotBlank()) {
+                                state.constraintsMd?.let { constraints ->
                                     Text(
                                         text = "Constraints",
                                         style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    AsyncMarkdown(content = drill.constraintsMd)
+                                    AsyncMarkdown(content = constraints)
                                 }
                             }
                         }
 
-                        // Question 1: Pattern
                         Text(
-                            text = "1. Which algorithm pattern fits best?",
+                            text = "Which algorithm pattern fits best?",
                             style = MaterialTheme.typography.titleSmall
                         )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            state.patternOptions.forEach { opt ->
-                                SprintOptionChip(
-                                    label = opt,
-                                    monospace = false,
-                                    selected = state.selectedPattern == opt,
-                                    revealed = state.isSubmitted,
-                                    isCorrectOption = opt == drill.correctPattern,
-                                    onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        viewModel.selectPattern(opt)
-                                    }
-                                )
-                            }
-                        }
 
-                        // Question 2: Time Complexity
-                        Text(
-                            text = "2. Optimal Time Complexity",
-                            style = MaterialTheme.typography.titleSmall
-                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            state.timeOptions.forEach { opt ->
+                            item.options.forEach { opt ->
                                 SprintOptionChip(
-                                    label = opt,
-                                    monospace = true,
-                                    selected = state.selectedTime == opt,
+                                    label = opt.label,
+                                    selected = state.selectedPatternId == opt.id,
                                     revealed = state.isSubmitted,
-                                    isCorrectOption = opt == drill.correctTimeComplexity,
+                                    isCorrectOption = state.isSubmitted && opt.id == state.revealedCorrectPatternId,
                                     onClick = {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        viewModel.selectTime(opt)
-                                    }
-                                )
-                            }
-                        }
-
-                        // Question 3: Space Complexity
-                        Text(
-                            text = "3. Optimal Space Complexity",
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            state.spaceOptions.forEach { opt ->
-                                SprintOptionChip(
-                                    label = opt,
-                                    monospace = true,
-                                    selected = state.selectedSpace == opt,
-                                    revealed = state.isSubmitted,
-                                    isCorrectOption = opt == drill.correctSpaceComplexity,
-                                    onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        viewModel.selectSpace(opt)
+                                        viewModel.selectPattern(opt.id)
                                     }
                                 )
                             }
@@ -414,49 +436,33 @@ fun PatternSprintScreen(
 
                         if (!state.isSubmitted) {
                             TactileButton(
-                                onClick = {
-                                    viewModel.submit(timedOut = false)
-                                },
-                                enabled = state.selectedPattern != null &&
-                                    state.selectedTime != null &&
-                                    state.selectedSpace != null
+                                onClick = { viewModel.submit(timedOut = false) },
+                                enabled = state.selectedPatternId != null
                             ) {
                                 Text("Check Answer", style = MaterialTheme.typography.labelLarge)
                             }
                         } else {
                             AestheticCard(
-                                borderColor = if (state.scoreCount == 3) semantics.ac else semantics.tle
+                                borderColor = if (state.isCorrect) semantics.ac else semantics.wa
                             ) {
                                 Column(
                                     modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text(
-                                        text = if (state.timedOut) {
-                                            "Time's up · ${state.scoreCount}/3"
-                                        } else {
-                                            "Result · ${state.scoreCount}/3"
+                                        text = when {
+                                            state.timedOut -> "Time's up · ${if (state.isCorrect) "Correct" else "Incorrect"}"
+                                            state.isCorrect -> "Correct Pattern!"
+                                            else -> "Not quite"
                                         },
-                                        style = MonoTabularStyle.copy(
-                                            fontSize = MaterialTheme.typography.titleMedium.fontSize,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = if (state.scoreCount == 3) semantics.ac else semantics.tle
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (state.isCorrect) semantics.ac else semantics.wa
                                     )
                                     Text(
-                                        text = "${drill.correctPattern} · ${drill.correctTimeComplexity} · ${drill.correctSpaceComplexity}",
-                                        style = MonoTabularStyle.copy(
-                                            fontSize = MaterialTheme.typography.bodySmall.fontSize
-                                        ),
+                                        text = "Expected pattern: ${state.revealedCorrectPatternLabel.orEmpty()}",
+                                        style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
-                                    if (drill.explanation.isNotBlank()) {
-                                        Text(
-                                            text = drill.explanation,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
                                 }
                             }
 
@@ -465,18 +471,18 @@ fun PatternSprintScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 OutlinedButton(
-                                    onClick = { onOpenProblem(drill.problemSlug) },
+                                    onClick = { onOpenProblem(state.problemSlug, item.id) },
                                     shape = RoundedCornerShape(16.dp),
                                     border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 48.dp)
                                 ) {
-                                    Icon(Icons.Outlined.Code, contentDescription = null)
+                                    Icon(AppIcons.Code, contentDescription = null)
                                     Spacer(Modifier.width(6.dp))
                                     Text("Solve in IDE")
                                 }
-                                if (state.drills.size > 1) {
+                                if (state.items.size > 1) {
                                     TactileButton(
                                         onClick = viewModel::nextDrill,
                                         modifier = Modifier.weight(1f)
@@ -496,7 +502,6 @@ fun PatternSprintScreen(
 @Composable
 private fun SprintOptionChip(
     label: String,
-    monospace: Boolean,
     selected: Boolean,
     revealed: Boolean,
     isCorrectOption: Boolean,
@@ -538,14 +543,7 @@ private fun SprintOptionChip(
         ) {
             Text(
                 text = label,
-                style = if (monospace) {
-                    MonoTabularStyle.copy(
-                        fontSize = MaterialTheme.typography.labelLarge.fontSize,
-                        fontWeight = FontWeight.Medium
-                    )
-                } else {
-                    MaterialTheme.typography.labelLarge
-                },
+                style = MaterialTheme.typography.labelLarge,
                 color = textColor
             )
         }
@@ -556,12 +554,13 @@ private fun SprintOptionChip(
 @Composable
 fun ParsonsScreen(
     drillId: String?,
+    topic: String? = null,
     onBack: () -> Unit,
-    onOpenProblem: (String) -> Unit,
+    onOpenProblem: (String, Int?) -> Unit,
     viewModel: ParsonsViewModel = hiltViewModel(
-        key = "parsons_${drillId ?: "default"}",
+        key = "parsons_${drillId ?: "default"}_${topic ?: "all"}",
         creationCallback = { factory: ParsonsViewModel.Factory ->
-            factory.create(drillId)
+            factory.create(initialDrillId = drillId, initialTopic = topic)
         }
     )
 ) {
@@ -569,6 +568,10 @@ fun ParsonsScreen(
     val semantics = LocalSemanticColors.current
     val codeFontSizeSp = LocalCodeFontSize.current
     val haptics = LocalHapticFeedback.current
+    var topicMenuExpanded by remember { mutableStateOf(false) }
+
+    val selectedTopicLabel = state.availableTopics
+        .firstOrNull { it.id == state.selectedTopic }?.label ?: state.selectedTopic
 
     Scaffold(
         contentWindowInsets = WindowInsets(0.dp),
@@ -592,7 +595,7 @@ fun ParsonsScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = AppIcons.ArrowBack,
                             contentDescription = "Navigate back"
                         )
                     }
@@ -600,7 +603,7 @@ fun ParsonsScreen(
                 actions = {
                     IconButton(onClick = viewModel::resetCurrentDrill) {
                         Icon(
-                            imageVector = Icons.Outlined.Refresh,
+                            imageVector = AppIcons.Refresh,
                             contentDescription = "Shuffle and reset blocks"
                         )
                     }
@@ -611,96 +614,209 @@ fun ParsonsScreen(
             )
         }
     ) { innerPadding ->
-        when {
-            state.isLoading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        trackColor = MaterialTheme.colorScheme.outlineVariant
-                    )
-                }
-            }
+        val listState = rememberLazyListState()
+        val itemHeights = remember(state.currentDrill?.id) { mutableStateMapOf<String, Int>() }
+        var draggedId by remember(state.currentDrill?.id) { mutableStateOf<String?>(null) }
+        var dragOffsetY by remember(state.currentDrill?.id) { mutableFloatStateOf(0f) }
 
-            state.currentDrill == null -> {
-                Box(
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = innerPadding.calculateTopPadding())
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item(key = "topic_filter", contentType = "filter_bar") {
+                Row(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "No Parsons puzzles available. Sync the catalog first.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            else -> {
-                val drill = state.currentDrill ?: return@Scaffold
-                val itemHeights = remember(drill.id) { mutableStateMapOf<String, Int>() }
-                var draggedId by remember(drill.id) { mutableStateOf<String?>(null) }
-                var dragOffsetY by remember(drill.id) { mutableFloatStateOf(0f) }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = innerPadding.calculateTopPadding())
-                        .verticalScroll(rememberScrollState())
-                        .navigationBarsPadding()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    if (state.drills.size > 1) {
-                        val chipListState = rememberLazyListState()
-                        LaunchedEffect(state.currentIndex) {
-                            if (state.currentIndex in state.drills.indices) {
-                                chipListState.animateScrollToItem(state.currentIndex)
-                            }
-                        }
-                        LazyRow(
-                            state = chipListState,
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Box {
+                        MonochromePillChip(
+                            selected = state.selectedTopic != null,
+                            label = selectedTopicLabel ?: "All Topics",
+                            leadingIcon = AppIcons.FilterList,
+                            onClick = { topicMenuExpanded = true }
+                        )
+                        DropdownMenu(
+                            expanded = topicMenuExpanded,
+                            onDismissRequest = { topicMenuExpanded = false }
                         ) {
-                            itemsIndexed(
-                                items = state.drills,
-                                key = { idx, item -> "${idx}_${item.id}" }
-                            ) { idx, _ ->
-                                MonochromePillChip(
-                                    selected = idx == state.currentIndex,
-                                    label = "Puzzle #${idx + 1}",
-                                    onClick = { viewModel.selectDrill(idx) }
+                            DropdownMenuItem(
+                                text = { Text("All topics") },
+                                onClick = {
+                                    viewModel.setTopic(null)
+                                    topicMenuExpanded = false
+                                }
+                            )
+                            state.availableTopics.forEach { t ->
+                                DropdownMenuItem(
+                                    text = { Text(t.label) },
+                                    onClick = {
+                                        viewModel.setTopic(t.id)
+                                        topicMenuExpanded = false
+                                    }
                                 )
                             }
                         }
                     }
 
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        DifficultyBadge(difficulty = drill.difficulty)
-                        Text(
-                            text = "Reorder blocks & adjust 4-space indentation",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    if (state.isOfflineFallback) {
+                        MonochromePillChip(
+                            selected = true,
+                            label = "Local Practice",
+                            leadingIcon = AppIcons.Refresh,
+                            onClick = viewModel::loadDrills
                         )
                     }
+                }
+            }
 
-                    if (drill.promptSummaryMd.isNotBlank()) {
-                        AsyncMarkdown(content = drill.promptSummaryMd)
+            if (!state.apiStatusBanner.isNullOrBlank()) {
+                item(key = "status_banner", contentType = "status_banner") {
+                    AestheticCard(borderColor = semantics.mediumDot.copy(alpha = 0.45f)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = state.apiStatusBanner.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = semantics.mediumText,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = viewModel::loadDrills) {
+                                Text("Retry API")
+                            }
+                        }
+                    }
+                }
+            }
+
+            when {
+                state.isLoading -> {
+                    item(key = "loading", contentType = "loading") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                trackColor = MaterialTheme.colorScheme.outlineVariant
+                            )
+                        }
+                    }
+                }
+
+                state.errorMessage != null || state.currentDrill == null -> {
+                    item(key = "error", contentType = "error") {
+                        AestheticCard(borderColor = semantics.hardDot.copy(alpha = 0.45f)) {
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.CloudOff,
+                                    contentDescription = null,
+                                    tint = semantics.hardText,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                                Text(
+                                    text = "Parsons Puzzles unavailable",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    text = state.errorMessage ?: "No Parsons puzzles returned.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                TactileButton(onClick = viewModel::loadDrills) {
+                                    Icon(AppIcons.Refresh, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Retry", style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                else -> {
+                    val drill = state.currentDrill!!
+
+                    if (state.drills.size > 1) {
+                        item(key = "puzzle_picker", contentType = "puzzle_picker") {
+                            val chipListState = rememberLazyListState()
+                            LaunchedEffect(state.currentIndex) {
+                                if (state.currentIndex in state.drills.indices) {
+                                    chipListState.animateScrollToItem(state.currentIndex)
+                                }
+                            }
+                            LazyRow(
+                                state = chipListState,
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                itemsIndexed(
+                                    items = state.drills,
+                                    key = { idx, item -> "${idx}_${item.id}" },
+                                    contentType = { _, _ -> "parsons_chip" }
+                                ) { idx, _ ->
+                                    MonochromePillChip(
+                                        selected = idx == state.currentIndex,
+                                        label = "Puzzle #${idx + 1}",
+                                        onClick = { viewModel.selectDrill(idx) }
+                                    )
+                                }
+                            }
+                        }
                     }
 
-                    // Draggable + Button-controlled Code Blocks with Monochrome Indent Guide Rails
-                    state.blocks.forEachIndexed { idx, block ->
+                    item(key = "puzzle_meta", contentType = "puzzle_meta") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                DifficultyBadge(difficulty = drill.difficulty)
+                                Text(
+                                    text = if (state.selectedBlockId != null) {
+                                        "Tap target block to move · or drag handle"
+                                    } else {
+                                        "Tap to swap, drag handle, or use arrows"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (state.selectedBlockId != null) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+
+                            if (drill.promptSummaryMd.isNotBlank()) {
+                                AsyncMarkdown(content = drill.promptSummaryMd)
+                            }
+                        }
+                    }
+
+                    itemsIndexed(
+                        items = state.blocks,
+                        key = { _, block -> "${drill.id}_${block.id}" },
+                        contentType = { _, _ -> "parsons_block" }
+                    ) { idx, block ->
                         val isDragged = draggedId == block.id
+                        val isSelected = state.selectedBlockId == block.id
                         val isWrong = state.checkResult?.wrongBlockIds?.contains(block.id) == true
                         val isCheckedSuccess = state.checkResult?.isAllCorrect == true
                         val currentBlocks by rememberUpdatedState(state.blocks)
@@ -708,27 +824,33 @@ fun ParsonsScreen(
                         currentItemIndex = idx
 
                         val borderColor = when {
-                            isDragged -> MaterialTheme.colorScheme.onSurface
-                            isCheckedSuccess -> semantics.ac.copy(alpha = 0.65f)
-                            isWrong -> semantics.wa.copy(alpha = 0.65f)
+                            isDragged -> MaterialTheme.colorScheme.primary
+                            isSelected -> MaterialTheme.colorScheme.primary
+                            isCheckedSuccess -> semantics.ac.copy(alpha = 0.7f)
+                            isWrong -> semantics.wa.copy(alpha = 0.7f)
                             else -> MaterialTheme.colorScheme.outlineVariant
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (isDragged) {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerLow
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.onTapBlock(block.id)
                             },
-                            border = BorderStroke(if (isDragged) 2.dp else 1.5.dp, borderColor),
+                            shape = RoundedCornerShape(16.dp),
+                            color = when {
+                                isDragged -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                                else -> MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                            border = BorderStroke(if (isDragged || isSelected) 2.dp else 1.dp, borderColor),
                             tonalElevation = 0.dp,
                             shadowElevation = 0.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .animateItem()
                                 .zIndex(if (isDragged) 10f else 0f)
-                                .offset {
-                                    IntOffset(0, if (isDragged) dragOffsetY.roundToInt() else 0)
+                                .graphicsLayer {
+                                    translationY = if (isDragged) dragOffsetY else 0f
                                 }
                                 .onSizeChanged { size ->
                                     itemHeights[block.id] = size.height
@@ -745,18 +867,16 @@ fun ParsonsScreen(
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.DragIndicator,
-                                            contentDescription = "Drag to reorder block",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        Box(
+                                            contentAlignment = Alignment.Center,
                                             modifier = Modifier
-                                                .size(28.dp)
-                                                .pointerInput(block.id) {
-                                                    detectDragGestures(
+                                                .size(48.dp)
+                                                .pointerInput(drill.id, block.id) {
+                                                    detectVerticalDragGestures(
                                                         onDragStart = {
-                                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                                             draggedId = block.id
                                                             dragOffsetY = 0f
                                                         },
@@ -768,14 +888,14 @@ fun ParsonsScreen(
                                                             draggedId = null
                                                             dragOffsetY = 0f
                                                         },
-                                                        onDrag = { change, dragAmount ->
+                                                        onVerticalDrag = { change, dragAmount ->
                                                             change.consume()
-                                                            dragOffsetY += dragAmount.y
+                                                            dragOffsetY += dragAmount
                                                             val list = currentBlocks
                                                             val curIdx = list.indexOfFirst { it.id == block.id }
                                                             if (curIdx != -1) {
                                                                 val ownH = (itemHeights[block.id] ?: 140).toFloat()
-                                                                val threshold = ownH * 0.6f
+                                                                val threshold = ownH * 0.55f
                                                                 if (dragOffsetY > threshold && curIdx < list.lastIndex) {
                                                                     val nextH = (itemHeights[list[curIdx + 1].id] ?: 140).toFloat()
                                                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -791,13 +911,29 @@ fun ParsonsScreen(
                                                         }
                                                     )
                                                 }
-                                        )
+                                        ) {
+                                            Icon(
+                                                imageVector = AppIcons.DragIndicator,
+                                                contentDescription = "Drag to reorder block",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                        }
                                         Text(
-                                            text = "INDENT ${block.userIndentLevel} (${block.userIndentLevel * 4}sp)",
+                                            text = if (isSelected) {
+                                                "SELECTED · INDENT ${block.userIndentLevel}"
+                                            } else {
+                                                "INDENT ${block.userIndentLevel} (${block.userIndentLevel * 4}sp)"
+                                            },
                                             style = MonoTabularStyle.copy(
-                                                fontSize = MaterialTheme.typography.labelSmall.fontSize
+                                                fontSize = MaterialTheme.typography.labelSmall.fontSize,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                             ),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
                                         )
                                     }
 
@@ -810,7 +946,7 @@ fun ParsonsScreen(
                                             enabled = block.userIndentLevel > 0
                                         ) {
                                             Icon(
-                                                imageVector = Icons.AutoMirrored.Outlined.FormatIndentDecrease,
+                                                imageVector = AppIcons.FormatIndentDecrease,
                                                 contentDescription = "Decrease indent"
                                             )
                                         }
@@ -822,7 +958,7 @@ fun ParsonsScreen(
                                             enabled = block.userIndentLevel < 6
                                         ) {
                                             Icon(
-                                                imageVector = Icons.AutoMirrored.Outlined.FormatIndentIncrease,
+                                                imageVector = AppIcons.FormatIndentIncrease,
                                                 contentDescription = "Increase indent"
                                             )
                                         }
@@ -834,7 +970,7 @@ fun ParsonsScreen(
                                             enabled = currentItemIndex > 0
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Outlined.ArrowUpward,
+                                                imageVector = AppIcons.ArrowUpward,
                                                 contentDescription = "Move block up"
                                             )
                                         }
@@ -846,7 +982,7 @@ fun ParsonsScreen(
                                             enabled = currentItemIndex < state.blocks.lastIndex
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Outlined.ArrowDownward,
+                                                imageVector = AppIcons.ArrowDownward,
                                                 contentDescription = "Move block down"
                                             )
                                         }
@@ -902,95 +1038,132 @@ fun ParsonsScreen(
                     }
 
                     state.checkResult?.let { res ->
-                        AestheticCard(
-                            borderColor = if (res.isAllCorrect) semantics.ac else semantics.wa
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                        item(key = "check_result", contentType = "check_result") {
+                            AestheticCard(
+                                borderColor = if (res.isAllCorrect) semantics.ac else if (res.orderChecked) semantics.wa else MaterialTheme.colorScheme.primary
                             ) {
-                                Text(
-                                    text = if (res.isAllCorrect) {
-                                        "Solved · ${res.totalBlocks}/${res.totalBlocks} blocks"
-                                    } else {
-                                        "Not quite yet"
-                                    },
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = if (res.isAllCorrect) semantics.ac else semantics.wa
-                                )
-                                Text(
-                                    text = "Order: ${if (res.orderCorrect) "Correct" else "Needs reordering"} · Indentation: ${res.indentCorrectCount}/${res.totalBlocks}",
-                                    style = MonoTabularStyle.copy(
-                                        fontSize = MaterialTheme.typography.bodySmall.fontSize
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = when {
+                                            res.isAllCorrect -> "Solved · ${res.totalBlocks}/${res.totalBlocks} blocks"
+                                            !res.orderChecked -> "Indentation Checked (Order hidden until Reveal)"
+                                            else -> "Not quite yet"
+                                        },
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (res.isAllCorrect) semantics.ac else if (res.orderChecked) semantics.wa else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    val orderStatusText = when (res.orderCorrect) {
+                                        true -> "Order: Correct"
+                                        false -> "Order: Needs reordering"
+                                        null -> "Order: Tap Verify & Reveal to check order"
+                                    }
+                                    Text(
+                                        text = "$orderStatusText · Indentation: ${res.indentCorrectCount}/${res.totalBlocks}",
+                                        style = MonoTabularStyle.copy(
+                                            fontSize = MaterialTheme.typography.bodySmall.fontSize
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = viewModel::toggleShowSolution,
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Outlined.Visibility, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (state.showSolution) "Hide Answer" else "Solution")
-                        }
-                        TactileButton(
-                            onClick = viewModel::checkSolution,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Outlined.CheckCircle, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Text("Check", style = MaterialTheme.typography.labelLarge)
+                    state.revealError?.let { err ->
+                        item(key = "reveal_error", contentType = "reveal_error") {
+                            Text(
+                                text = err,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = semantics.hardText
+                            )
                         }
                     }
 
-                    if (state.checkResult?.isAllCorrect == true) {
-                        OutlinedButton(
-                            onClick = { onOpenProblem(drill.problemSlug) },
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Outlined.Code, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Text("Write From Scratch in Workspace")
-                        }
-                    }
-
-                    AnimatedVisibility(visible = state.showSolution) {
-                        val blocksById = drill.blocks.associateBy { it.id }
-                        val orderedText = drill.correctOrder.mapNotNull { id ->
-                            blocksById[id]?.let { b -> formatParsonsBlock(b.code, b.indentLevel) }
-                        }.joinToString("\n")
-                        AestheticCard(containerColor = semantics.codeSurface) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    item(key = "action_buttons", contentType = "actions") {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(
-                                    text = "Verified Solution",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = orderedText,
-                                    fontFamily = FontFamily.Monospace,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.horizontalScroll(rememberScrollState())
-                                )
+                                OutlinedButton(
+                                    onClick = viewModel::checkIndentation,
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                ) {
+                                    Icon(AppIcons.CheckCircle, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Check Indent", maxLines = 1)
+                                }
+                                TactileButton(
+                                    onClick = viewModel::revealAndVerifySolution,
+                                    enabled = !state.isRevealing,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(AppIcons.Visibility, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = when {
+                                            state.isRevealing -> "Checking…"
+                                            state.showSolution -> "Hide Answer"
+                                            else -> "Verify & Reveal"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+
+                            if (drill.problemId > 0) {
+                                OutlinedButton(
+                                    onClick = { onOpenProblem("", drill.problemId) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                ) {
+                                    Icon(AppIcons.Code, contentDescription = null)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Write From Scratch in Workspace")
+                                }
+                            }
+                        }
+                    }
+
+                    if (state.showSolution && state.revealedCorrectOrder != null) {
+                        item(key = "revealed_solution", contentType = "solution") {
+                            val blocksById = drill.blocks.associateBy { it.id }
+                            val order = state.revealedCorrectOrder.orEmpty()
+                            val orderedText = order.mapNotNull { id ->
+                                blocksById[id]?.let { b -> formatParsonsBlock(b.code, b.indentLevel) }
+                            }.joinToString("\n")
+                            AestheticCard(containerColor = semantics.codeSurface) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = if (state.isOfflineFallback) {
+                                            "Verified Solution (Local Practice)"
+                                        } else {
+                                            "Verified Solution (reveal=true)"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = orderedText,
+                                        fontFamily = FontFamily.Monospace,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                                    )
+                                }
                             }
                         }
                     }

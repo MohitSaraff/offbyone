@@ -1,16 +1,8 @@
 package com.example.offbyone.core.ui.navigation
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountTree
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.AccountTree
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation3.runtime.NavKey
+import com.example.offbyone.core.ui.components.AppIcons
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -34,17 +26,20 @@ data object ProfileRoute : TopLevelRoute
 @Serializable
 data class WorkspaceRoute(
     val slug: String,
+    val apiId: Int? = null,
     val mockSessionId: Long? = null
 ) : AppRoute
 
 @Serializable
 data class PatternSprintRoute(
-    val drillId: String? = null
+    val drillId: String? = null,
+    val topic: String? = null
 ) : AppRoute
 
 @Serializable
 data class ParsonsRoute(
-    val drillId: String? = null
+    val drillId: String? = null,
+    val topic: String? = null
 ) : AppRoute
 
 @Serializable
@@ -65,29 +60,29 @@ val TOP_LEVEL_DESTINATIONS: List<TopLevelDestination> = listOf(
     TopLevelDestination(
         route = HomeRoute,
         label = "Home",
-        icon = Icons.Outlined.Home,
-        selectedIcon = Icons.Filled.Home,
+        icon = AppIcons.Home,
+        selectedIcon = AppIcons.HomeFilled,
         contentDescription = "Home tab"
     ),
     TopLevelDestination(
         route = LearnRoute,
         label = "Learn",
-        icon = Icons.Outlined.AccountTree,
-        selectedIcon = Icons.Filled.AccountTree,
+        icon = AppIcons.AccountTree,
+        selectedIcon = AppIcons.AccountTreeFilled,
         contentDescription = "Learn roadmaps tab"
     ),
     TopLevelDestination(
         route = PracticeRoute,
         label = "Practice",
-        icon = Icons.Outlined.Code,
-        selectedIcon = Icons.Filled.Code,
+        icon = AppIcons.Code,
+        selectedIcon = AppIcons.Code,
         contentDescription = "Practice problems and drills tab"
     ),
     TopLevelDestination(
         route = ProfileRoute,
         label = "Profile",
-        icon = Icons.Outlined.Person,
-        selectedIcon = Icons.Filled.Person,
+        icon = AppIcons.Person,
+        selectedIcon = AppIcons.PersonFilled,
         contentDescription = "Profile, mocks, analytics and backup tab"
     )
 )

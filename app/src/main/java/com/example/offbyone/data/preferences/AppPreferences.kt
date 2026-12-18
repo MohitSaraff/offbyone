@@ -14,12 +14,15 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "offbyone_prefs")
+private val Context.appDataStore: DataStore<Preferences> by preferencesDataStore(name = "offbyone_prefs")
 
 @Singleton
-class AppPreferences @Inject constructor(
-    @ApplicationContext private val context: Context
+class AppPreferences internal constructor(
+    private val dataStore: DataStore<Preferences>
 ) {
+    @Inject
+    constructor(@ApplicationContext context: Context) : this(context.appDataStore)
+
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val CODE_FONT_SIZE = intPreferencesKey("code_font_size")
@@ -28,7 +31,7 @@ class AppPreferences @Inject constructor(
         val DAILY_GOAL = intPreferencesKey("daily_goal")
     }
 
-    val themeMode: Flow<ThemeMode> = context.dataStore.data.map { prefs ->
+    val themeMode: Flow<ThemeMode> = dataStore.data.map { prefs ->
         when (prefs[Keys.THEME_MODE]) {
             ThemeMode.LIGHT.name -> ThemeMode.LIGHT
             ThemeMode.SYSTEM.name -> ThemeMode.SYSTEM
@@ -36,39 +39,39 @@ class AppPreferences @Inject constructor(
         }
     }
 
-    val codeFontSizeSp: Flow<Int> = context.dataStore.data.map { prefs ->
+    val codeFontSizeSp: Flow<Int> = dataStore.data.map { prefs ->
         (prefs[Keys.CODE_FONT_SIZE] ?: 14).coerceIn(11, 22)
     }
 
-    val selectedAudience: Flow<String> = context.dataStore.data.map { prefs ->
+    val selectedAudience: Flow<String> = dataStore.data.map { prefs ->
         prefs[Keys.AUDIENCE] ?: "student"
     }
 
-    val lastOpenedSlug: Flow<String?> = context.dataStore.data.map { prefs ->
+    val lastOpenedSlug: Flow<String?> = dataStore.data.map { prefs ->
         prefs[Keys.LAST_PROBLEM_SLUG]
     }
 
-    val dailyGoal: Flow<Int> = context.dataStore.data.map { prefs ->
+    val dailyGoal: Flow<Int> = dataStore.data.map { prefs ->
         (prefs[Keys.DAILY_GOAL] ?: 3).coerceIn(1, 20)
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {
-        context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+        dataStore.edit { it[Keys.THEME_MODE] = mode.name }
     }
 
     suspend fun setCodeFontSizeSp(sizeSp: Int) {
-        context.dataStore.edit { it[Keys.CODE_FONT_SIZE] = sizeSp.coerceIn(11, 22) }
+        dataStore.edit { it[Keys.CODE_FONT_SIZE] = sizeSp.coerceIn(11, 22) }
     }
 
     suspend fun setSelectedAudience(audience: String) {
-        context.dataStore.edit { it[Keys.AUDIENCE] = audience }
+        dataStore.edit { it[Keys.AUDIENCE] = audience }
     }
 
     suspend fun setLastOpenedSlug(slug: String) {
-        context.dataStore.edit { it[Keys.LAST_PROBLEM_SLUG] = slug }
+        dataStore.edit { it[Keys.LAST_PROBLEM_SLUG] = slug }
     }
 
     suspend fun setDailyGoal(goal: Int) {
-        context.dataStore.edit { it[Keys.DAILY_GOAL] = goal.coerceIn(1, 20) }
+        dataStore.edit { it[Keys.DAILY_GOAL] = goal.coerceIn(1, 20) }
     }
 }

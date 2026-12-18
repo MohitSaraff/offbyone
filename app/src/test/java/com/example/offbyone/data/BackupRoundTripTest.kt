@@ -205,6 +205,24 @@ class BackupRoundTripTest {
         override fun observeDueReviews(nowMillis: Long): Flow<List<UserProgressEntity>> =
             progressMap.map { m -> m.values.filter { it.nextReviewAt != null && it.nextReviewAt <= nowMillis } }
 
+        override fun observeSolvedApiIdsDirect(): Flow<List<Int>> =
+            progressMap.map { m ->
+                m.values.filter { it.status == "solved" && it.apiId != null }.mapNotNull { it.apiId }.distinct()
+            }
+
+        override fun observeSolvedCount(): Flow<Int> =
+            progressMap.map { m -> m.values.count { it.status == "solved" } }
+
+        override suspend fun getSolvedApiIdsDirect(): List<Int> =
+            progressMap.value.values.filter { it.status == "solved" && it.apiId != null }.mapNotNull { it.apiId }.distinct()
+
+        override suspend fun updateProgressApiId(slug: String, apiId: Int) {
+            val current = progressMap.value[slug] ?: return
+            if (current.apiId == null) {
+                progressMap.value = progressMap.value + (slug to current.copy(apiId = apiId))
+            }
+        }
+
         override suspend fun upsertProgress(progress: UserProgressEntity) {
             progressMap.value = progressMap.value + (progress.slug to progress)
         }

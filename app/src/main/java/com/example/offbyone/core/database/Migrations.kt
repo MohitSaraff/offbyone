@@ -42,8 +42,36 @@ object DatabaseMigrations {
         }
     }
 
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE problem_summaries ADD COLUMN apiId INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE problem_summaries ADD COLUMN difficultyScore INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE problem_summaries ADD COLUMN estimatedMinutes INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE problem_summaries ADD COLUMN interviewFrequency INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE problem_summaries ADD COLUMN verificationStatus TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE problem_summaries ADD COLUMN dataQualityStatus TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE problem_summaries ADD COLUMN qualityFlagsJson TEXT NOT NULL DEFAULT '[]'")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_problem_summaries_apiId ON problem_summaries(apiId)")
+
+            db.execSQL("ALTER TABLE problem_details ADD COLUMN apiId INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE problem_details ADD COLUMN difficultyScore INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE problem_details ADD COLUMN estimatedMinutes INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE problem_details ADD COLUMN interviewFrequency INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE problem_details ADD COLUMN verificationStatus TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE problem_details ADD COLUMN dataQualityStatus TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE problem_details ADD COLUMN qualityFlagsJson TEXT NOT NULL DEFAULT '[]'")
+            db.execSQL("ALTER TABLE problem_details ADD COLUMN qualityChecksJson TEXT DEFAULT NULL")
+            db.execSQL("ALTER TABLE problem_details ADD COLUMN smartContextJson TEXT DEFAULT NULL")
+
+            db.execSQL("ALTER TABLE user_progress ADD COLUMN apiId INTEGER DEFAULT NULL")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_user_progress_nextReviewAt ON user_progress(nextReviewAt)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_user_progress_apiId ON user_progress(apiId)")
+        }
+    }
+
     val ALL_MIGRATIONS: Array<Migration> = arrayOf(
         MIGRATION_1_2,
-        MIGRATION_2_3
+        MIGRATION_2_3,
+        MIGRATION_3_4
     )
 }

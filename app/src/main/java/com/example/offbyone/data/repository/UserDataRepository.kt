@@ -7,6 +7,7 @@ import com.example.offbyone.core.database.UserDataDao
 import com.example.offbyone.core.database.UserProgressEntity
 import com.example.offbyone.domain.model.ProblemStatus
 import com.example.offbyone.domain.model.UserProgress
+import com.example.offbyone.domain.util.SolvedBitmaskCodec
 import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
@@ -42,7 +43,8 @@ data class BackupProgress(
     val lastReviewedAt: Long?,
     val nextReviewAt: Long?,
     val lastSolvedAt: Long?,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val apiId: Int? = null
 )
 
 @Serializable
@@ -112,6 +114,15 @@ class UserDataRepository @Inject constructor(
     fun observeActiveMockSession(): Flow<MockSessionEntity?> =
         userDataDao.observeActiveMockSession()
 
+    fun observeSolvedApiIdsDirect(): Flow<Set<Int>> =
+        userDataDao.observeSolvedApiIdsDirect().map { it.toSet() }
+
+    fun observeSolvedCount(): Flow<Int> =
+        userDataDao.observeSolvedCount()
+
+    fun observeSolvedBitsDirect(): Flow<String> =
+        userDataDao.observeSolvedApiIdsDirect().map { SolvedBitmaskCodec.encode(it) }
+
     suspend fun getDraft(slug: String, language: String = "python"): String? =
         userDataDao.getDraft(slug, language)?.code
 
@@ -130,26 +141,62 @@ class UserDataRepository @Inject constructor(
         userDataDao.deleteDraft(slug, language)
     }
 
-    suspend fun toggleBookmark(slug: String) {
+    suspend fun toggleBookmark(slug: String, apiId: Int? = null) {
         val now = System.currentTimeMillis()
-        val current = userDataDao.getProgress(slug) ?: defaultProgressEntity(slug, now)
+        val current = userDataDao.getProgress(slug) ?: defaultProgressEntity(slug, now, apiId)
         userDataDao.upsertProgress(
             current.copy(
                 isBookmarked = !current.isBookmarked,
+                apiId = apiId ?: current.apiId,
                 updatedAt = now
             )
         )
     }
 
-    suspend fun saveNotes(slug: String, notesMd: String) {
+    suspend fun saveNotes(slug: String, notesMd: String, apiId: Int? = null) {
         val now = System.currentTimeMillis()
-        val current = userDataDao.getProgress(slug) ?: defaultProgressEntity(slug, now)
+        val current = userDataDao.getProgress(slug) ?: defaultProgressEntity(slug, now, apiId)
         userDataDao.upsertProgress(
             current.copy(
                 notesMd = notesMd,
+                apiId = apiId ?: current.apiId,
                 updatedAt = now
             )
         )
+    }
+
+    suspend fun linkApiIdIfMissing(slug: String, apiId: Int) {
+        if (apiId > 0 && slug.isNotBlank()) {
+            userDataDao.updateProgressApiId(slug, apiId)
+        }
+    }
+
+    suspend fun setProblemSolved(
+        slug: String,
+        solved: Boolean,
+        apiId: Int? = null,
+        nowMillis: Long = System.currentTimeMillis()
+    ) {
+        val current = userDataDao.getProgress(slug) ?: defaultProgressEntity(slug, nowMillis, apiId)
+        val resolvedApiId = apiId ?: current.apiId
+        if (solved) {
+            userDataDao.upsertProgress(
+                current.copy(
+                    status = ProblemStatus.SOLVED.storageValue,
+                    lastSolvedAt = current.lastSolvedAt ?: nowMillis,
+                    updatedAt = nowMillis,
+                    apiId = resolvedApiId
+                )
+            )
+        } else {
+            userDataDao.upsertProgress(
+                current.copy(
+                    status = ProblemStatus.ATTEMPTED.storageValue,
+                    updatedAt = nowMillis,
+                    apiId = resolvedApiId
+                )
+            )
+        }
     }
 
     suspend fun recordAttempt(
@@ -159,7 +206,8 @@ class UserDataRepository @Inject constructor(
         passed: Int,
         total: Int,
         runtimeMs: Long,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        apiId: Int? = null
     ) {
         val epochDay = Instant.ofEpochMilli(nowMillis)
             .atZone(ZoneId.systemDefault())
@@ -178,7 +226,7 @@ class UserDataRepository @Inject constructor(
             )
         )
         if (mode == "submit" || mode == "mock" || mode == "practice_mark") {
-            val current = userDataDao.getProgress(slug) ?: defaultProgressEntity(slug, nowMillis)
+            val current = userDataDao.getProgress(slug) ?: defaultProgressEntity(slug, nowMillis, apiId)
             val isAc = verdict == "AC"
             val newStatus = when {
                 isAc -> ProblemStatus.SOLVED.storageValue
@@ -189,7 +237,8 @@ class UserDataRepository @Inject constructor(
                 current.copy(
                     status = newStatus,
                     lastSolvedAt = if (isAc) nowMillis else current.lastSolvedAt,
-                    updatedAt = nowMillis
+                    updatedAt = nowMillis,
+                    apiId = apiId ?: current.apiId
                 )
             )
         }
@@ -281,7 +330,8 @@ class UserDataRepository @Inject constructor(
                         lastReviewedAt = it.lastReviewedAt,
                         nextReviewAt = it.nextReviewAt,
                         lastSolvedAt = it.lastSolvedAt,
-                        updatedAt = it.updatedAt
+                        updatedAt = it.updatedAt,
+                        apiId = it.apiId
                     )
                 },
                 drafts = userDataDao.getAllDrafts().map {
@@ -348,7 +398,8 @@ class UserDataRepository @Inject constructor(
                         lastReviewedAt = incoming.lastReviewedAt,
                         nextReviewAt = incoming.nextReviewAt,
                         lastSolvedAt = incoming.lastSolvedAt,
-                        updatedAt = incomingTime.coerceAtLeast(0L)
+                        updatedAt = incomingTime.coerceAtLeast(0L),
+                        apiId = incoming.apiId ?: local?.apiId
                     )
                 } else {
                     null
@@ -417,7 +468,7 @@ class UserDataRepository @Inject constructor(
         }
     }
 
-    private fun defaultProgressEntity(slug: String, now: Long) = UserProgressEntity(
+    private fun defaultProgressEntity(slug: String, now: Long, apiId: Int? = null) = UserProgressEntity(
         slug = slug,
         status = ProblemStatus.UNSEEN.storageValue,
         isBookmarked = false,
@@ -429,11 +480,13 @@ class UserDataRepository @Inject constructor(
         lastReviewedAt = null,
         nextReviewAt = null,
         lastSolvedAt = null,
-        updatedAt = now
+        updatedAt = now,
+        apiId = apiId
     )
 
     private fun UserProgressEntity.toDomain() = UserProgress(
         slug = slug,
+        apiId = apiId,
         status = ProblemStatus.fromStorage(status),
         isBookmarked = isBookmarked,
         notesMd = notesMd,

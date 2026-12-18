@@ -160,7 +160,10 @@ fun OffByOneAppRoot(
                 entry<HomeRoute> {
                     HomeScreen(
                         contentPadding = innerPadding,
-                        onOpenProblem = { slug -> navigator.navigate(WorkspaceRoute(slug)) },
+                        onOpenProblem = { slug, apiId ->
+                            navigator.navigate(WorkspaceRoute(slug = slug, apiId = apiId))
+                        },
+                        onOpenLearn = { navigator.navigateToTopLevel(LearnRoute) },
                         onOpenPatternSprint = { navigator.navigate(PatternSprintRoute()) },
                         onOpenParsons = { navigator.navigate(ParsonsRoute()) },
                         onStartMock = { navigator.navigate(MockSessionRoute(mode = "STANDARD_2M")) }
@@ -169,13 +172,17 @@ fun OffByOneAppRoot(
                 entry<LearnRoute> {
                     LearnScreen(
                         contentPadding = innerPadding,
-                        onOpenProblem = { slug -> navigator.navigate(WorkspaceRoute(slug)) }
+                        onOpenProblem = { slug, apiId ->
+                            navigator.navigate(WorkspaceRoute(slug = slug, apiId = apiId))
+                        }
                     )
                 }
                 entry<PracticeRoute> {
                     PracticeScreen(
                         contentPadding = innerPadding,
-                        onOpenProblem = { slug -> navigator.navigate(WorkspaceRoute(slug)) },
+                        onOpenProblem = { slug, apiId ->
+                            navigator.navigate(WorkspaceRoute(slug = slug, apiId = apiId))
+                        },
                         onOpenPatternSprint = { navigator.navigate(PatternSprintRoute()) },
                         onOpenParsons = { navigator.navigate(ParsonsRoute()) }
                     )
@@ -185,30 +192,43 @@ fun OffByOneAppRoot(
                         contentPadding = innerPadding,
                         onStartMock = { mode -> navigator.navigate(MockSessionRoute(mode = mode)) },
                         onOpenMockSession = { id -> navigator.navigate(MockSessionRoute(sessionId = id)) },
-                        onOpenProblem = { slug -> navigator.navigate(WorkspaceRoute(slug)) },
-                        onOpenPatternSprint = { navigator.navigate(PatternSprintRoute()) }
+                        onOpenProblem = { slug, apiId ->
+                            navigator.navigate(WorkspaceRoute(slug = slug, apiId = apiId))
+                        },
+                        onOpenPatternSprint = { topic ->
+                            navigator.navigate(PatternSprintRoute(topic = topic))
+                        }
                     )
                 }
                 entry<WorkspaceRoute> { route ->
                     WorkspaceScreen(
                         slug = route.slug,
+                        apiId = route.apiId,
                         mockSessionId = route.mockSessionId,
                         onBack = { navigator.goBack() },
-                        onOpenProblem = { slug -> navigator.navigate(WorkspaceRoute(slug)) }
+                        onOpenProblem = { slug, apiId ->
+                            navigator.navigate(WorkspaceRoute(slug = slug, apiId = apiId))
+                        }
                     )
                 }
                 entry<PatternSprintRoute> { route ->
                     PatternSprintScreen(
                         drillId = route.drillId,
+                        topic = route.topic,
                         onBack = { navigator.goBack() },
-                        onOpenProblem = { slug -> navigator.navigate(WorkspaceRoute(slug)) }
+                        onOpenProblem = { slug, apiId ->
+                            navigator.navigate(WorkspaceRoute(slug = slug, apiId = apiId))
+                        }
                     )
                 }
                 entry<ParsonsRoute> { route ->
                     ParsonsScreen(
                         drillId = route.drillId,
+                        topic = route.topic,
                         onBack = { navigator.goBack() },
-                        onOpenProblem = { slug -> navigator.navigate(WorkspaceRoute(slug)) }
+                        onOpenProblem = { slug, apiId ->
+                            navigator.navigate(WorkspaceRoute(slug = slug, apiId = apiId))
+                        }
                     )
                 }
                 entry<MockSessionRoute> { route ->
