@@ -15,44 +15,75 @@ val PoppinsFontFamily = FontFamily(
     Font(R.font.poppins_bold, FontWeight.Bold)
 )
 
+val EditorialSerifFamily = FontFamily.Serif
+
 val MonoTabularStyle = TextStyle(
     fontFamily = FontFamily.Monospace,
     fontFeatureSettings = "tnum"
 )
 
+val EditorialStatStyle = TextStyle(
+    fontFamily = EditorialSerifFamily,
+    fontWeight = FontWeight.Bold,
+    fontFeatureSettings = "tnum",
+    letterSpacing = (-0.8).sp
+)
+
+val EditorialOverlineStyle = TextStyle(
+    fontFamily = PoppinsFontFamily,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 10.5.sp,
+    lineHeight = 14.sp,
+    letterSpacing = 1.4.sp
+)
+
 val OffByOneTypography = Typography(
-    displaySmall = TextStyle(
-        fontFamily = PoppinsFontFamily,
+    displayLarge = TextStyle(
+        fontFamily = EditorialSerifFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 30.sp,
-        lineHeight = 36.sp,
+        fontSize = 40.sp,
+        lineHeight = 44.sp,
+        letterSpacing = (-1.0).sp
+    ),
+    displayMedium = TextStyle(
+        fontFamily = EditorialSerifFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 34.sp,
+        lineHeight = 38.sp,
+        letterSpacing = (-0.8).sp
+    ),
+    displaySmall = TextStyle(
+        fontFamily = EditorialSerifFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 29.sp,
+        lineHeight = 34.sp,
         letterSpacing = (-0.6).sp
     ),
     headlineLarge = TextStyle(
-        fontFamily = PoppinsFontFamily,
+        fontFamily = EditorialSerifFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 26.sp,
         lineHeight = 32.sp,
         letterSpacing = (-0.5).sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = PoppinsFontFamily,
+        fontFamily = EditorialSerifFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
         letterSpacing = (-0.3).sp
     ),
     headlineSmall = TextStyle(
-        fontFamily = PoppinsFontFamily,
+        fontFamily = EditorialSerifFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 19.sp,
-        lineHeight = 25.sp,
-        letterSpacing = (-0.2).sp
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        letterSpacing = (-0.25).sp
     ),
     titleLarge = TextStyle(
-        fontFamily = PoppinsFontFamily,
+        fontFamily = EditorialSerifFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
+        fontSize = 18.5.sp,
         lineHeight = 24.sp,
         letterSpacing = (-0.15).sp
     ),
@@ -60,7 +91,8 @@ val OffByOneTypography = Typography(
         fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.5.sp,
-        lineHeight = 22.sp
+        lineHeight = 22.sp,
+        letterSpacing = (-0.1).sp
     ),
     titleSmall = TextStyle(
         fontFamily = PoppinsFontFamily,
@@ -90,19 +122,21 @@ val OffByOneTypography = Typography(
         fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 13.sp,
-        lineHeight = 18.sp
+        lineHeight = 18.sp,
+        letterSpacing = 0.1.sp
     ),
     labelMedium = TextStyle(
         fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.5.sp,
-        lineHeight = 16.sp
+        lineHeight = 16.sp,
+        letterSpacing = 0.15.sp
     ),
     labelSmall = TextStyle(
         fontFamily = PoppinsFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
+        fontSize = 10.5.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.2.sp
+        letterSpacing = 0.35.sp
     )
 )

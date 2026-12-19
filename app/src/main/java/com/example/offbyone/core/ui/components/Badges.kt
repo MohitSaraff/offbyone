@@ -22,8 +22,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.offbyone.core.ui.theme.LocalSemanticColors
+import com.example.offbyone.core.ui.theme.MonoTabularStyle
 
+private val EditorialBadgeShape = RoundedCornerShape(10.dp)
 private val PillShape = RoundedCornerShape(999.dp)
 
 @Composable
@@ -45,27 +48,38 @@ fun DifficultyBadge(
 
     Surface(
         modifier = modifier.semantics { contentDescription = "Difficulty: $difficulty" },
-        shape = PillShape,
+        shape = EditorialBadgeShape,
         color = containerColor,
-        border = BorderStroke(1.dp, dotColor.copy(alpha = 0.30f)),
+        border = BorderStroke(1.dp, dotColor.copy(alpha = 0.34f)),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(6.dp)
+                    .size(9.dp)
                     .clip(CircleShape)
-                    .background(dotColor)
-            )
+                    .background(dotColor.copy(alpha = 0.22f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(dotColor)
+                )
+            }
             Text(
                 text = difficulty,
                 color = textColor,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.2.sp
+                ),
                 maxLines = 1,
                 softWrap = false
             )
@@ -95,27 +109,38 @@ fun VerdictBadge(
 
     Surface(
         modifier = modifier.semantics { contentDescription = "Verdict: $label" },
-        shape = PillShape,
+        shape = EditorialBadgeShape,
         color = containerColor,
-        border = BorderStroke(1.dp, dotColor.copy(alpha = 0.35f)),
+        border = BorderStroke(1.dp, dotColor.copy(alpha = 0.42f)),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(6.dp)
+                    .size(10.dp)
                     .clip(CircleShape)
-                    .background(dotColor)
-            )
+                    .background(dotColor.copy(alpha = 0.24f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(dotColor)
+                )
+            }
             Text(
                 text = label,
                 color = textColor,
-                style = MaterialTheme.typography.labelLarge,
+                style = MonoTabularStyle.copy(
+                    fontSize = MaterialTheme.typography.labelLarge.fontSize,
+                    fontWeight = FontWeight.Bold
+                ),
                 maxLines = 1,
                 softWrap = false
             )
@@ -129,7 +154,7 @@ fun PracticeOnlyBadge(
 ) {
     Surface(
         modifier = modifier.semantics { contentDescription = "Practice only, no automated Python judge" },
-        shape = PillShape,
+        shape = EditorialBadgeShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         tonalElevation = 0.dp,
@@ -141,7 +166,7 @@ fun PracticeOnlyBadge(
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
         )
     }
 }
@@ -174,7 +199,7 @@ fun QualityVerificationBadge(
 
     val (bg, fg, border) = when {
         isWarning -> Triple(semantics.mediumContainer, semantics.mediumText, semantics.mediumDot.copy(alpha = 0.35f))
-        isVerified -> Triple(semantics.easyContainer, semantics.easyText, semantics.easyDot.copy(alpha = 0.3f))
+        isVerified -> Triple(semantics.easyContainer, semantics.easyText, semantics.easyDot.copy(alpha = 0.32f))
         else -> Triple(
             MaterialTheme.colorScheme.surfaceContainerHigh,
             MaterialTheme.colorScheme.onSurfaceVariant,

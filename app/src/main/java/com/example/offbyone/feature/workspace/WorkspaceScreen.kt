@@ -69,8 +69,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.offbyone.core.fsrs.FsrsRating
 import com.example.offbyone.core.judge.JudgeCaseResult
 import com.example.offbyone.core.judge.JudgeResult
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.sp
 import com.example.offbyone.core.ui.components.AestheticCard
 import com.example.offbyone.core.ui.components.AsyncMarkdown
+import com.example.offbyone.core.ui.components.DashedHairlineDivider
 import com.example.offbyone.core.ui.components.DifficultyBadge
 import com.example.offbyone.core.ui.components.HeuristicDisclaimerRow
 import com.example.offbyone.core.ui.components.MonochromePillChip
@@ -80,6 +90,7 @@ import com.example.offbyone.core.ui.components.QualityVerificationBadge
 import com.example.offbyone.core.ui.components.StatusDotPill
 import com.example.offbyone.core.ui.components.TactileButton
 import com.example.offbyone.core.ui.components.VerdictBadge
+import com.example.offbyone.core.ui.theme.EditorialOverlineStyle
 import com.example.offbyone.core.ui.theme.LocalCodeFontSize
 import com.example.offbyone.core.ui.theme.LocalSemanticColors
 import com.example.offbyone.core.ui.theme.MonoTabularStyle
@@ -237,7 +248,7 @@ fun WorkspaceScreen(
                                 "Bookmark problem"
                             },
                             tint = if (state.progress.isBookmarked) {
-                                MaterialTheme.colorScheme.onSurface
+                                MaterialTheme.colorScheme.primary
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             }
@@ -268,7 +279,10 @@ fun WorkspaceScreen(
                     }
                 )
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            DashedHairlineDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
 
             when {
                 state.isLoading && state.detail == null -> {
@@ -1539,31 +1553,39 @@ private fun FsrsReviewBar(
     val semantics = LocalSemanticColors.current
     AestheticCard {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Spaced Repetition",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "SPACED REPETITION",
+                        style = EditorialOverlineStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Rate Recall Difficulty",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                 ) {
                     Text(
                         text = "FSRS-5",
                         style = MonoTabularStyle.copy(
-                            fontSize = MaterialTheme.typography.labelSmall.fontSize,
-                            fontWeight = FontWeight.SemiBold
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold
                         ),
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
                 }
             }
@@ -1574,6 +1596,7 @@ private fun FsrsReviewBar(
                     color = semantics.easyText
                 )
             }
+            DashedHairlineDivider()
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1586,18 +1609,39 @@ private fun FsrsReviewBar(
                         FsrsRating.GOOD -> semantics.easyContainer to semantics.easyText
                         FsrsRating.EASY -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
                     }
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val isPressed by interactionSource.collectIsPressedAsState()
+                    val isFocused by interactionSource.collectIsFocusedAsState()
+                    val scale by animateFloatAsState(
+                        targetValue = if (isPressed) 0.94f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "fsrsScale"
+                    )
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 54.dp)
+                            .heightIn(min = 58.dp)
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            }
                             .clip(RoundedCornerShape(14.dp))
-                            .clickable {
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = LocalIndication.current
+                            ) {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onRate(rating)
                             },
                         shape = RoundedCornerShape(14.dp),
                         color = bg,
-                        border = BorderStroke(1.dp, fg.copy(alpha = 0.28f)),
+                        border = BorderStroke(
+                            width = if (isFocused) 2.dp else 1.dp,
+                            color = if (isFocused) fg else fg.copy(alpha = 0.30f)
+                        ),
                         tonalElevation = 0.dp,
                         shadowElevation = 0.dp
                     ) {
@@ -1615,7 +1659,8 @@ private fun FsrsReviewBar(
                             Text(
                                 text = "${days}d",
                                 style = MonoTabularStyle.copy(
-                                    fontSize = MaterialTheme.typography.labelSmall.fontSize
+                                    fontSize = MaterialTheme.typography.labelSmall.fontSize,
+                                    fontWeight = FontWeight.Bold
                                 ),
                                 color = fg.copy(alpha = 0.85f)
                             )

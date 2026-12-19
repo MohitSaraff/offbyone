@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.offbyone.core.ui.components.AestheticCard
 import com.example.offbyone.core.ui.components.AppIcons
 import com.example.offbyone.core.ui.components.AsyncMarkdown
+import com.example.offbyone.core.ui.components.DashedHairlineDivider
 import com.example.offbyone.core.ui.components.DifficultyBadge
 import com.example.offbyone.core.ui.components.GamifiedHeroBannerCard
 import com.example.offbyone.core.ui.components.HeuristicDisclaimerRow
@@ -61,8 +62,14 @@ import com.example.offbyone.core.ui.components.MonochromePillChip
 import com.example.offbyone.core.ui.components.SectionHeaderRow
 import com.example.offbyone.core.ui.components.StatusDotPill
 import com.example.offbyone.core.ui.components.TactileButton
+import com.example.offbyone.core.ui.theme.EditorialOverlineStyle
+import com.example.offbyone.core.ui.theme.EditorialStatStyle
 import com.example.offbyone.core.ui.theme.LocalSemanticColors
 import com.example.offbyone.core.ui.theme.MonoTabularStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.sp
 import com.example.offbyone.domain.model.HardSetProblem
 import com.example.offbyone.domain.model.ProblemStatus
 import com.example.offbyone.domain.model.ProblemSummary
@@ -90,8 +97,13 @@ fun LearnScreen(
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Learn",
-                            style = MaterialTheme.typography.headlineSmall
+                            text = buildAnnotatedString {
+                                append("Learn")
+                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
+                                    append(".")
+                                }
+                            },
+                            style = MaterialTheme.typography.headlineMedium
                         )
                         Text(
                             text = if (state.mode == LearnMode.STUDY_PLAN) {
@@ -822,8 +834,8 @@ private fun StudyPlanHeroCard(
     val progress = if (totalCount > 0) (solvedCount.toFloat() / totalCount).coerceIn(0f, 1f) else 0f
     GamifiedHeroBannerCard {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -831,55 +843,68 @@ private fun StudyPlanHeroCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = roadmap.title,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = Color.White,
-                    modifier = Modifier.weight(1f)
+                    text = if (roadmap.audience.equals("professional", ignoreCase = true)) {
+                        "PRO SPRINT · CURRICULUM"
+                    } else {
+                        "STUDENT TRACK · CURRICULUM"
+                    },
+                    style = EditorialOverlineStyle,
+                    color = semantics.heroOnSurfaceMuted
                 )
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = Color.White.copy(alpha = 0.16f)
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color.White.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
                 ) {
                     Text(
-                        text = if (roadmap.audience.equals("professional", ignoreCase = true)) "PRO" else "STUDENT",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        text = "${roadmap.modules.size} MODULES",
+                        style = MonoTabularStyle.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = semantics.heroOnSurface,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
             }
+            Text(
+                text = roadmap.title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = semantics.heroOnSurface
+            )
             if (roadmap.description.isNotBlank()) {
                 Text(
                     text = roadmap.description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.88f),
+                    color = semantics.heroOnSurfaceMuted,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            DashedHairlineDivider(color = Color.White.copy(alpha = 0.16f))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${roadmap.modules.size} modules",
+                    text = "Completion",
                     style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.9f)
+                    color = semantics.heroOnSurfaceMuted
                 )
                 Text(
                     text = "$solvedCount / $totalCount solved",
                     style = MonoTabularStyle.copy(
                         fontSize = MaterialTheme.typography.labelMedium.fontSize,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     ),
-                    color = Color.White
+                    color = semantics.heroOnSurface
                 )
             }
             LinearProgressIndicator(
                 progress = { progress },
-                color = semantics.mintSuccess,
-                trackColor = Color.White.copy(alpha = 0.22f),
+                color = semantics.heroGlow,
+                trackColor = Color.White.copy(alpha = 0.16f),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp)
@@ -924,9 +949,13 @@ private fun StudyPlanModuleCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    modifier = Modifier.size(32.dp),
-                    shape = CircleShape,
-                    color = if (isModuleDone) semantics.easyContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+                    modifier = Modifier.size(34.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isModuleDone) semantics.easyContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isModuleDone) semantics.easyDot.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant
+                    )
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         if (isModuleDone) {
@@ -938,12 +967,12 @@ private fun StudyPlanModuleCard(
                             )
                         } else {
                             Text(
-                                text = "$index",
+                                text = index.toString().padStart(2, '0'),
                                 style = MonoTabularStyle.copy(
-                                    fontSize = MaterialTheme.typography.labelMedium.fontSize,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold
                                 ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
@@ -1162,28 +1191,34 @@ private fun TopicRoadmapHeroCard(roadmap: TopicRoadmap) {
     )
     GamifiedHeroBannerCard {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Bottom
             ) {
-                Text(
-                    text = roadmap.topicLabel,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = Color.White,
-                    modifier = Modifier.weight(1f)
-                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "PATTERN MASTERY TRACK",
+                        style = EditorialOverlineStyle,
+                        color = semantics.heroOnSurfaceMuted
+                    )
+                    Text(
+                        text = roadmap.topicLabel,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = semantics.heroOnSurface
+                    )
+                }
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = "${roadmap.masteryPercent}%",
-                    style = MonoTabularStyle.copy(
-                        fontSize = MaterialTheme.typography.titleMedium.fontSize,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = Color.White
+                    style = EditorialStatStyle.copy(fontSize = 30.sp),
+                    color = semantics.heroGlow
                 )
             }
             Text(
@@ -1193,12 +1228,12 @@ private fun TopicRoadmapHeroCard(roadmap: TopicRoadmap) {
                     "Core ${roadmap.learnCore.completed}/${roadmap.learnCore.total} · ${roadmap.hardRemaining} Hard remaining"
                 },
                 style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.88f)
+                color = semantics.heroOnSurfaceMuted
             )
             LinearProgressIndicator(
                 progress = { animatedFraction },
-                color = semantics.mintSuccess,
-                trackColor = Color.White.copy(alpha = 0.22f),
+                color = semantics.heroGlow,
+                trackColor = Color.White.copy(alpha = 0.16f),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp)
