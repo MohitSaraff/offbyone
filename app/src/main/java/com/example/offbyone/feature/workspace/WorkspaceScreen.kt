@@ -72,7 +72,9 @@ import com.example.offbyone.core.judge.JudgeResult
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.sp
@@ -1609,6 +1611,7 @@ private fun FsrsReviewBar(
                     }
                     val interactionSource = remember { MutableInteractionSource() }
                     val isPressed by interactionSource.collectIsPressedAsState()
+                    val isFocused by interactionSource.collectIsFocusedAsState()
                     val scale by animateFloatAsState(
                         targetValue = if (isPressed) 0.94f else 1f,
                         animationSpec = spring(
@@ -1628,14 +1631,17 @@ private fun FsrsReviewBar(
                             .clip(RoundedCornerShape(14.dp))
                             .clickable(
                                 interactionSource = interactionSource,
-                                indication = null
+                                indication = LocalIndication.current
                             ) {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onRate(rating)
                             },
                         shape = RoundedCornerShape(14.dp),
                         color = bg,
-                        border = BorderStroke(1.dp, fg.copy(alpha = 0.30f)),
+                        border = BorderStroke(
+                            width = if (isFocused) 2.dp else 1.dp,
+                            color = if (isFocused) fg else fg.copy(alpha = 0.30f)
+                        ),
                         tonalElevation = 0.dp,
                         shadowElevation = 0.dp
                     ) {

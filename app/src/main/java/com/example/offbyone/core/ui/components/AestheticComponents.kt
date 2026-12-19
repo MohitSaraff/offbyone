@@ -8,6 +8,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -163,7 +164,7 @@ fun AestheticCard(
             .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = LocalIndication.current,
                 role = Role.Button
             ) {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -223,7 +224,7 @@ fun HeroAccentCard(
             .clip(CardShape)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = LocalIndication.current,
                 role = Role.Button
             ) {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -298,7 +299,7 @@ fun GamifiedHeroBannerCard(
             }
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = LocalIndication.current,
                 role = Role.Button
             ) {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -393,7 +394,7 @@ fun TactileButton(
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
-                indication = null,
+                indication = LocalIndication.current,
                 role = Role.Button
             ) {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -465,7 +466,7 @@ fun BentoActionTile(
             .clip(CardShape)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = LocalIndication.current,
                 role = Role.Button
             ) {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -682,7 +683,7 @@ fun MonochromePillChip(
             .clip(PillShape)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = LocalIndication.current,
                 role = Role.Button
             ) {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)

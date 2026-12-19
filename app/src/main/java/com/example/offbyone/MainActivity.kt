@@ -12,6 +12,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -319,7 +320,7 @@ private fun AtelierFloatingNavBar(
                             .semantics { selected = isSelected }
                             .clickable(
                                 interactionSource = interactionSource,
-                                indication = null,
+                                indication = LocalIndication.current,
                                 role = Role.Tab
                             ) {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
