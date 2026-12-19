@@ -118,7 +118,7 @@ fun PatternSprintScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Pattern Sprint", style = MaterialTheme.typography.titleLarge)
+                        Text("Pattern Sprint", style = MaterialTheme.typography.headlineSmall)
                         if (state.items.isNotEmpty()) {
                             Text(
                                 text = "Item ${state.currentIndex + 1} of ${state.items.size} · seed ${state.seed}",

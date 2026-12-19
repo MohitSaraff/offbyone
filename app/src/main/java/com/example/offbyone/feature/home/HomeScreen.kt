@@ -1,20 +1,25 @@
 package com.example.offbyone.feature.home
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,7 +29,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import com.example.offbyone.core.ui.components.AppIcons
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -44,19 +48,28 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.offbyone.core.ui.components.AestheticCard
+import com.example.offbyone.core.ui.components.AppIcons
 import com.example.offbyone.core.ui.components.BentoActionTile
+import com.example.offbyone.core.ui.components.DashedHairlineDivider
 import com.example.offbyone.core.ui.components.DifficultyBadge
 import com.example.offbyone.core.ui.components.GamifiedHeroBannerCard
 import com.example.offbyone.core.ui.components.HeuristicDisclaimerRow
 import com.example.offbyone.core.ui.components.SectionHeaderRow
+import com.example.offbyone.core.ui.components.StaggeredEntrance
 import com.example.offbyone.core.ui.components.StatusDotPill
 import com.example.offbyone.core.ui.components.TactileButton
+import com.example.offbyone.core.ui.theme.EditorialOverlineStyle
+import com.example.offbyone.core.ui.theme.EditorialStatStyle
 import com.example.offbyone.core.ui.theme.LocalSemanticColors
 import com.example.offbyone.core.ui.theme.MonoTabularStyle
 import com.example.offbyone.domain.model.DailyBonusProblem
@@ -92,8 +105,13 @@ fun HomeScreen(
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "OffByOne",
-                            style = MaterialTheme.typography.headlineSmall
+                            text = buildAnnotatedString {
+                                append("OffByOne")
+                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
+                                    append(".")
+                                }
+                            },
+                            style = MaterialTheme.typography.headlineMedium
                         )
                         val totalProblems = state.apiManifest?.totalProblems ?: state.manifest?.totalProblems
                         val tier = state.smartAnalysis?.currentReadinessTier
@@ -181,7 +199,7 @@ fun HomeScreen(
                     ) {
                         AestheticCard {
                             Column(
-                                modifier = Modifier.padding(20.dp),
+                                modifier = Modifier.padding(22.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
@@ -193,7 +211,7 @@ fun HomeScreen(
                                 )
                                 Text(
                                     text = "First Sync Needed",
-                                    style = MaterialTheme.typography.titleLarge
+                                    style = MaterialTheme.typography.headlineSmall
                                 )
                                 Text(
                                     text = "Connect once to download the offline DSA catalog (${syncErr.message}).",
@@ -216,10 +234,10 @@ fun HomeScreen(
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             end = 16.dp,
-                            top = 8.dp,
-                            bottom = contentPadding.calculateBottomPadding() + 20.dp
+                            top = 10.dp,
+                            bottom = contentPadding.calculateBottomPadding() + 24.dp
                         ),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         if (syncErr != null) {
                             item(key = "offline_banner", contentType = "status_banner") {
@@ -270,48 +288,60 @@ fun HomeScreen(
                         // Hero Daily Challenge Banner
                         state.dailyChallenge?.let { daily ->
                             item(key = "daily_challenge", contentType = "daily_hero") {
-                                DailyChallengeHeroCard(
-                                    daily = daily,
-                                    onClick = { onOpenProblem(daily.problemSlug, daily.apiId) }
-                                )
+                                StaggeredEntrance(index = 0) {
+                                    DailyChallengeHeroCard(
+                                        daily = daily,
+                                        onClick = { onOpenProblem(daily.problemSlug, daily.apiId) }
+                                    )
+                                }
                             }
 
                             daily.hardBonus?.let { bonus ->
                                 item(key = "daily_hard_bonus", contentType = "hard_bonus") {
-                                    HardBonusCard(
-                                        bonus = bonus,
-                                        onClick = { onOpenProblem(bonus.slug, bonus.apiId) }
-                                    )
+                                    StaggeredEntrance(index = 1) {
+                                        HardBonusCard(
+                                            bonus = bonus,
+                                            onClick = { onOpenProblem(bonus.slug, bonus.apiId) }
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                        // Daily Goal Ring & Progress Card
+                        // Asymmetric Bento Row: Streak & Goal Ring + Solved & Track Summary
                         item(key = "streak_goal", contentType = "streak_goal") {
-                            StreakAndGoalCard(
-                                streakDays = state.streakDays,
-                                todaySolved = state.todaySolvedCount,
-                                dailyGoal = state.dailyGoal,
-                                solvedTotal = state.solvedTotalCount,
-                                audience = state.selectedAudience,
-                                readinessTier = state.smartAnalysis?.currentReadinessTier
-                            )
+                            StaggeredEntrance(index = 2) {
+                                AsymmetricStreakBento(
+                                    streakDays = state.streakDays,
+                                    todaySolved = state.todaySolvedCount,
+                                    dailyGoal = state.dailyGoal,
+                                    solvedTotal = state.solvedTotalCount,
+                                    audience = state.selectedAudience,
+                                    readinessTier = state.smartAnalysis?.currentReadinessTier,
+                                    onOpenLearn = onOpenLearn
+                                )
+                            }
                         }
 
                         // Active Study Plan Card (Student / Pro)
                         item(key = "study_plan_launch", contentType = "study_plan") {
-                            StudyPlanLaunchCard(
-                                audience = state.selectedAudience,
-                                onOpenLearn = onOpenLearn
-                            )
+                            StaggeredEntrance(index = 3) {
+                                StudyPlanLaunchCard(
+                                    audience = state.selectedAudience,
+                                    onOpenLearn = onOpenLearn
+                                )
+                            }
                         }
 
                         // Smart Readiness & Top Recommendations
                         item(key = "smart_recs_header", contentType = "section_header") {
-                            SectionHeaderRow(
-                                title = "Smart Recommendations",
-                                trailing = state.smartAnalysis?.currentReadinessTier ?: "Adaptive"
-                            )
+                            StaggeredEntrance(index = 4) {
+                                SectionHeaderRow(
+                                    indexLabel = "01",
+                                    title = "Smart Picks",
+                                    trailing = state.smartAnalysis?.currentReadinessTier ?: "Adaptive"
+                                )
+                            }
                         }
 
                         when {
@@ -365,12 +395,14 @@ fun HomeScreen(
                                 val analysis = state.smartAnalysis!!
                                 if (analysis.topRecommendations.isNotEmpty()) {
                                     item(key = "smart_recs_list", contentType = "smart_recs") {
-                                        SmartRecommendationsBlock(
-                                            analysis = analysis,
-                                            onOpenRecommendation = { rec ->
-                                                onOpenProblem(rec.slug, rec.id)
-                                            }
-                                        )
+                                        StaggeredEntrance(index = 5) {
+                                            SmartRecommendationsBlock(
+                                                analysis = analysis,
+                                                onOpenRecommendation = { rec ->
+                                                    onOpenProblem(rec.slug, rec.id)
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -378,64 +410,71 @@ fun HomeScreen(
 
                         // Quick Study Launch Grid
                         item(key = "quick_launch", contentType = "quick_launch") {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                SectionHeaderRow(
-                                    title = "Quick Launch",
-                                    trailing = "Offline ready"
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    BentoActionTile(
-                                        title = "Pattern Sprint",
-                                        subtitle = "Timed · Pattern ID",
-                                        icon = AppIcons.Bolt,
-                                        accentColor = semantics.streakText,
-                                        accentContainer = semantics.streakContainer,
-                                        onClick = onOpenPatternSprint,
-                                        modifier = Modifier.weight(1f)
+                            StaggeredEntrance(index = 6) {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    SectionHeaderRow(
+                                        indexLabel = "02",
+                                        title = "Quick Launch",
+                                        trailing = "Offline ready"
                                     )
-                                    BentoActionTile(
-                                        title = "Timed Mock",
-                                        subtitle = "2 Med · 45 min",
-                                        icon = AppIcons.Timer,
-                                        accentColor = MaterialTheme.colorScheme.primary,
-                                        accentContainer = MaterialTheme.colorScheme.primaryContainer,
-                                        onClick = onStartMock,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    BentoActionTile(
-                                        title = "Parsons Puzzle",
-                                        subtitle = "Order & indent",
-                                        icon = AppIcons.Extension,
-                                        accentColor = semantics.easyText,
-                                        accentContainer = semantics.easyContainer,
-                                        onClick = onOpenParsons,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    BentoActionTile(
-                                        title = "Random Pick",
-                                        subtitle = if (state.hasJudgedProblems) {
-                                            "Fresh judged"
-                                        } else {
-                                            "Sync needed"
-                                        },
-                                        icon = AppIcons.Casino,
-                                        accentColor = semantics.mediumText,
-                                        accentContainer = semantics.mediumContainer,
-                                        onClick = {
-                                            viewModel.openRandomJudgedProblem { slug ->
-                                                onOpenProblem(slug, null)
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        BentoActionTile(
+                                            title = "Pattern Sprint",
+                                            subtitle = "Timed · Pattern ID",
+                                            icon = AppIcons.Bolt,
+                                            accentColor = semantics.streakText,
+                                            accentContainer = semantics.streakContainer,
+                                            indexLabel = "01",
+                                            onClick = onOpenPatternSprint,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        BentoActionTile(
+                                            title = "Timed Mock",
+                                            subtitle = "2 Med · 45 min",
+                                            icon = AppIcons.Timer,
+                                            accentColor = MaterialTheme.colorScheme.primary,
+                                            accentContainer = MaterialTheme.colorScheme.primaryContainer,
+                                            indexLabel = "02",
+                                            onClick = onStartMock,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        BentoActionTile(
+                                            title = "Parsons Puzzle",
+                                            subtitle = "Order & indent",
+                                            icon = AppIcons.Extension,
+                                            accentColor = semantics.easyText,
+                                            accentContainer = semantics.easyContainer,
+                                            indexLabel = "03",
+                                            onClick = onOpenParsons,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        BentoActionTile(
+                                            title = "Random Pick",
+                                            subtitle = if (state.hasJudgedProblems) {
+                                                "Fresh judged"
+                                            } else {
+                                                "Sync needed"
+                                            },
+                                            icon = AppIcons.Casino,
+                                            accentColor = semantics.mediumText,
+                                            accentContainer = semantics.mediumContainer,
+                                            indexLabel = "04",
+                                            onClick = {
+                                                viewModel.openRandomJudgedProblem { slug ->
+                                                    onOpenProblem(slug, null)
+                                                }
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -443,67 +482,72 @@ fun HomeScreen(
                         // Continue Last Problem Card
                         state.continueProblem?.let { problem ->
                             item(key = "continue_last", contentType = "continue_card") {
-                                AestheticCard(
-                                    onClick = { onOpenProblem(problem.slug, problem.effectiveApiId) }
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(16.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                StaggeredEntrance(index = 7) {
+                                    AestheticCard(
+                                        onClick = { onOpenProblem(problem.slug, problem.effectiveApiId) }
                                     ) {
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(16.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text(
-                                                text = "CONTINUE LAST",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                            Text(
-                                                text = problem.title,
-                                                style = MaterialTheme.typography.titleMedium,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Row(
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                verticalAlignment = Alignment.CenterVertically
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
-                                                DifficultyBadge(difficulty = problem.difficulty)
-                                                val statusText = when (state.continueProgress?.status) {
-                                                    ProblemStatus.SOLVED -> "Solved"
-                                                    ProblemStatus.ATTEMPTED -> "In progress"
-                                                    else -> problem.pattern
-                                                }
-                                                if (statusText.isNotBlank()) {
-                                                    Text(
-                                                        text = statusText,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
+                                                Text(
+                                                    text = "CONTINUE LAST",
+                                                    style = EditorialOverlineStyle,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                                Text(
+                                                    text = problem.title,
+                                                    style = MaterialTheme.typography.titleLarge,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Row(
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    DifficultyBadge(difficulty = problem.difficulty)
+                                                    val statusText = when (state.continueProgress?.status) {
+                                                        ProblemStatus.SOLVED -> "Solved"
+                                                        ProblemStatus.ATTEMPTED -> "In progress"
+                                                        else -> problem.pattern
+                                                    }
+                                                    if (statusText.isNotBlank()) {
+                                                        Text(
+                                                            text = statusText,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
                                                 }
                                             }
-                                        }
-                                        Spacer(Modifier.width(12.dp))
-                                        Surface(
-                                            modifier = Modifier.size(44.dp),
-                                            shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.primaryContainer,
-                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                                            tonalElevation = 0.dp,
-                                            shadowElevation = 0.dp
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = AppIcons.PlayArrow,
-                                                    contentDescription = "Resume problem",
-                                                    tint = MaterialTheme.colorScheme.primary
-                                                )
+                                            Spacer(Modifier.width(12.dp))
+                                            Surface(
+                                                modifier = Modifier.size(44.dp),
+                                                shape = CircleShape,
+                                                color = MaterialTheme.colorScheme.primaryContainer,
+                                                border = BorderStroke(
+                                                    1.dp,
+                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.40f)
+                                                ),
+                                                tonalElevation = 0.dp,
+                                                shadowElevation = 0.dp
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = AppIcons.PlayArrow,
+                                                        contentDescription = "Resume problem",
+                                                        tint = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -514,8 +558,9 @@ fun HomeScreen(
                         // FSRS-5 Review Queue
                         item(key = "due_header", contentType = "section_header") {
                             SectionHeaderRow(
-                                title = "FSRS Review Queue (${state.dueReviews.size})",
-                                trailing = "Spaced repetition"
+                                indexLabel = "03",
+                                title = "FSRS Queue (${state.dueReviews.size})",
+                                trailing = "Spaced rep"
                             )
                         }
 
@@ -528,9 +573,10 @@ fun HomeScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Surface(
-                                            modifier = Modifier.size(36.dp),
-                                            shape = CircleShape,
-                                            color = semantics.easyContainer
+                                            modifier = Modifier.size(38.dp),
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = semantics.easyContainer,
+                                            border = BorderStroke(1.dp, semantics.easyDot.copy(alpha = 0.28f))
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Icon(
@@ -542,7 +588,7 @@ fun HomeScreen(
                                             }
                                         }
                                         Text(
-                                            text = "All caught up! Rate a solved problem to schedule its next FSRS-5 review.",
+                                            text = "All caught up. Rate a solved problem to schedule its next FSRS-5 review.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -581,6 +627,183 @@ fun HomeScreen(
 }
 
 @Composable
+private fun AsymmetricStreakBento(
+    streakDays: Int,
+    todaySolved: Int,
+    dailyGoal: Int,
+    solvedTotal: Int,
+    audience: String,
+    readinessTier: String?,
+    onOpenLearn: () -> Unit
+) {
+    val semantics = LocalSemanticColors.current
+    val targetProgress = (todaySolved.toFloat() / dailyGoal.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val animatedProgress by animateFloatAsState(
+        targetValue = targetProgress,
+        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        label = "goalRing"
+    )
+    val trackColor = MaterialTheme.colorScheme.outlineVariant
+    val activeColor = semantics.mintSuccess
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Left wider bento: Streak & Daily Goal Ring
+        AestheticCard(
+            modifier = Modifier
+                .weight(1.35f)
+                .fillMaxHeight()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "DAILY CADENCE",
+                            style = EditorialOverlineStyle,
+                            color = semantics.streakText
+                        )
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "$streakDays",
+                                style = EditorialStatStyle.copy(fontSize = 32.sp),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "day streak",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 5.dp)
+                            )
+                        }
+                    }
+
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.size(64.dp)
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val strokeWidth = 6.dp.toPx()
+                            drawArc(
+                                color = trackColor,
+                                startAngle = -90f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                            )
+                            drawArc(
+                                color = activeColor,
+                                startAngle = -90f,
+                                sweepAngle = 360f * animatedProgress,
+                                useCenter = false,
+                                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                            )
+                        }
+                        Text(
+                            text = "$todaySolved/$dailyGoal",
+                            style = MonoTabularStyle.copy(
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                DashedHairlineDivider()
+                Spacer(Modifier.height(8.dp))
+
+                Text(
+                    text = if (todaySolved >= dailyGoal) {
+                        "Goal complete · $todaySolved/$dailyGoal today"
+                    } else {
+                        "${dailyGoal - todaySolved} more solve for today's goal"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (todaySolved >= dailyGoal) {
+                        semantics.easyText
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        // Right narrower bento: Total Solved + Track Pill
+        AestheticCard(
+            onClick = onOpenLearn,
+            borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+            modifier = Modifier
+                .weight(0.95f)
+                .fillMaxHeight()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "SOLVED",
+                    style = EditorialOverlineStyle,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                Text(
+                    text = "$solvedTotal",
+                    style = EditorialStatStyle.copy(fontSize = 36.sp),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+                    ) {
+                        Text(
+                            text = if (audience == "professional") "Pro Track" else "Student",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    readinessTier?.takeIf { it.isNotBlank() }?.let { tier ->
+                        Text(
+                            text = tier,
+                            style = MonoTabularStyle.copy(fontSize = 10.5.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun HardBonusCard(
     bonus: DailyBonusProblem,
     onClick: () -> Unit
@@ -588,7 +811,7 @@ private fun HardBonusCard(
     val semantics = LocalSemanticColors.current
     AestheticCard(
         onClick = onClick,
-        borderColor = semantics.hardDot.copy(alpha = 0.4f)
+        borderColor = semantics.hardDot.copy(alpha = 0.40f)
     ) {
         Row(
             modifier = Modifier
@@ -609,17 +832,17 @@ private fun HardBonusCard(
                         imageVector = AppIcons.Whatshot,
                         contentDescription = null,
                         tint = semantics.hardText,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                     Text(
                         text = "DAILY HARD BONUS",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        style = EditorialOverlineStyle,
                         color = semantics.hardText
                     )
                 }
                 Text(
                     text = bonus.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -632,12 +855,14 @@ private fun HardBonusCard(
                         Text(
                             text = bonus.primaryPattern,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     if (bonus.estimatedMinutes != null) {
                         Text(
-                            text = "~${bonus.estimatedMinutes}m est.",
+                            text = "~${bonus.estimatedMinutes}m",
                             style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -660,13 +885,13 @@ private fun SmartRecommendationsBlock(
     onOpenRecommendation: (SmartRecommendation) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        analysis.topRecommendations.take(3).forEach { rec ->
+        analysis.topRecommendations.take(3).forEachIndexed { idx, rec ->
             AestheticCard(onClick = { onOpenRecommendation(rec) }) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -675,18 +900,20 @@ private fun SmartRecommendationsBlock(
                     ) {
                         Row(
                             modifier = Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = AppIcons.AutoAwesome,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
+                            Text(
+                                text = "0${idx + 1}",
+                                style = MonoTabularStyle.copy(
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.primary
                             )
                             Text(
                                 text = rec.title,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                style = MaterialTheme.typography.titleMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -707,20 +934,20 @@ private fun SmartRecommendationsBlock(
                     ) {
                         if (rec.primaryPattern.isNotBlank()) {
                             Surface(
-                                shape = RoundedCornerShape(999.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh
                             ) {
                                 Text(
                                     text = rec.primaryPattern,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
                         }
                         rec.difficultyScore?.let { score ->
                             Text(
-                                text = "Score $score (est.)",
+                                text = "Score $score",
                                 style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -748,12 +975,12 @@ private fun StreakFlameBadge(streakDays: Int) {
     Surface(
         shape = RoundedCornerShape(999.dp),
         color = semantics.streakContainer,
-        border = BorderStroke(1.dp, semantics.streakAccent.copy(alpha = 0.4f)),
+        border = BorderStroke(1.dp, semantics.streakAccent.copy(alpha = 0.42f)),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -795,9 +1022,14 @@ private fun CompactAudienceToggle(
         ) {
             listOf("student" to "Stu", "professional" to "Pro").forEach { (value, label) ->
                 val selected = selectedAudience == value
+                val bg by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    animationSpec = tween(durationMillis = 160),
+                    label = "audienceBg"
+                )
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    color = bg,
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp,
                     modifier = Modifier
@@ -823,222 +1055,64 @@ private fun CompactAudienceToggle(
 }
 
 @Composable
-private fun StreakAndGoalCard(
-    streakDays: Int,
-    todaySolved: Int,
-    dailyGoal: Int,
-    solvedTotal: Int,
-    audience: String,
-    readinessTier: String?
-) {
-    val semantics = LocalSemanticColors.current
-    val targetProgress = (todaySolved.toFloat() / dailyGoal.coerceAtLeast(1)).coerceIn(0f, 1f)
-    val animatedProgress by animateFloatAsState(
-        targetValue = targetProgress,
-        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
-        label = "goalRing"
-    )
-    val trackColor = MaterialTheme.colorScheme.outlineVariant
-    val activeColor = semantics.mintSuccess
-
-    AestheticCard {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        modifier = Modifier.size(34.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        color = semantics.streakContainer,
-                        border = BorderStroke(1.dp, semantics.streakAccent.copy(alpha = 0.35f)),
-                        tonalElevation = 0.dp,
-                        shadowElevation = 0.dp
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = AppIcons.LocalFireDepartment,
-                                contentDescription = "Current streak",
-                                tint = semantics.streakAccent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                    Text(
-                        text = "$streakDays-day streak",
-                        style = MonoTabularStyle.copy(
-                            fontSize = MaterialTheme.typography.titleLarge.fontSize,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                Text(
-                    text = if (todaySolved >= dailyGoal) {
-                        "Daily goal complete · $todaySolved/$dailyGoal solved!"
-                    } else {
-                        "${dailyGoal - todaySolved} more solve to hit today's goal"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (todaySolved >= dailyGoal) {
-                        semantics.easyText
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Text(
-                            text = if (audience == "professional") "Pro Track" else "Student Track",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                    readinessTier?.takeIf { it.isNotBlank() }?.let { tier ->
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh
-                        ) {
-                            Text(
-                                text = tier,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = semantics.easyContainer
-                    ) {
-                        Text(
-                            text = "$solvedTotal solved",
-                            style = MonoTabularStyle.copy(
-                                fontSize = MaterialTheme.typography.labelSmall.fontSize,
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            color = semantics.easyText,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.width(12.dp))
-
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(76.dp)
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokeWidth = 7.dp.toPx()
-                    drawArc(
-                        color = trackColor,
-                        startAngle = -90f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                    )
-                    drawArc(
-                        color = activeColor,
-                        startAngle = -90f,
-                        sweepAngle = 360f * animatedProgress,
-                        useCenter = false,
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                    )
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "$todaySolved/$dailyGoal",
-                        style = MonoTabularStyle.copy(
-                            fontSize = MaterialTheme.typography.labelLarge.fontSize,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "goal",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun DailyChallengeHeroCard(
     daily: DailyChallenge,
     onClick: () -> Unit
 ) {
+    val semantics = LocalSemanticColors.current
     GamifiedHeroBannerCard(onClick = onClick) {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = Color.White.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(semantics.heroGlow)
+                    )
                     Text(
                         text = if (daily.isOfflineFallback) {
-                            "Offline Pick · ${daily.date}"
+                            "OFFLINE EDITION · ${daily.date}"
                         } else {
-                            "Daily Challenge · ${daily.date}"
+                            "DAILY EDITION · ${daily.date}"
                         },
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        style = EditorialOverlineStyle,
+                        color = semantics.heroOnSurfaceMuted
                     )
                 }
                 DifficultyBadge(difficulty = daily.difficulty)
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = daily.title,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = Color.White
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = semantics.heroOnSurface
                 )
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (daily.pattern.isNotBlank()) {
                         Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = Color.White.copy(alpha = 0.14f)
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color.White.copy(alpha = 0.10f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
                         ) {
                             Text(
                                 text = daily.pattern,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Color.White.copy(alpha = 0.92f),
+                                color = semantics.heroOnSurface,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
@@ -1051,16 +1125,19 @@ private fun DailyChallengeHeroCard(
                         Text(
                             text = "$meta (est.)",
                             style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
-                            color = Color.White.copy(alpha = 0.85f)
+                            color = semantics.heroOnSurfaceMuted
                         )
                     }
                 }
             }
 
+            DashedHairlineDivider(color = Color.White.copy(alpha = 0.16f))
+
             TactileButton(
                 onClick = onClick,
-                containerColor = Color.White,
-                contentColor = Color(0xFF0051B3)
+                containerColor = semantics.heroGlow,
+                lipColor = Color(0xFF149B8C),
+                contentColor = Color(0xFF081C19)
             ) {
                 Text(
                     text = "Solve Daily Challenge",
@@ -1091,17 +1168,17 @@ private fun DueReviewCarouselCard(
 
     AestheticCard(
         onClick = onClick,
-        modifier = Modifier.width(256.dp)
+        modifier = Modifier.width(264.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
                 text = item.summary?.title ?: item.progress.slug,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1152,14 +1229,14 @@ private fun StudyPlanLaunchCard(
         ) {
             Row(
                 modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    modifier = Modifier.size(40.dp),
-                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.size(42.dp),
+                    shape = RoundedCornerShape(13.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -1172,16 +1249,21 @@ private fun StudyPlanLaunchCard(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
+                        text = if (isPro) "PRO TRACK · STUDY PLAN" else "STUDENT TRACK · STUDY PLAN",
+                        style = EditorialOverlineStyle,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
                         text = if (isPro) "Pro Interview Sprint" else "DSA Foundations",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.titleLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = if (isPro) {
-                            "Curated high-yield patterns · Pro Track"
+                            "Curated high-yield patterns"
                         } else {
-                            "Step-by-step core concepts · Student Track"
+                            "Step-by-step core concepts"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

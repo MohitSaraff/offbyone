@@ -2,93 +2,104 @@ package com.example.offbyone.core.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Apple-Inspired Neutral Palette — Light Mode
-val JoyLightBackground = Color(0xFFF5F5F7)
-val JoyLightSurfaceLow = Color(0xFFFFFFFF)
-val JoyLightSurfaceHigh = Color(0xFFE8E8ED)
-val JoyLightCodeSurface = Color(0xFFF2F2F7)
-val JoyLightOutlineVariant = Color(0xFFE5E5EA)
-val JoyLightOnSurface = Color(0xFF1D1D1F)
-val JoyLightOnSurfaceVariant = Color(0xFF6E6E73)
-val JoyLightMuted = Color(0xFF8E8E93)
-val JoyLightPrimary = Color(0xFF007AFF)
-val JoyLightPrimaryLip = Color(0xFF005BBB)
-val JoyLightOnPrimary = Color(0xFFFFFFFF)
-val JoyLightPrimaryContainer = Color(0xFFE5F1FF)
-val JoyLightOnPrimaryContainer = Color(0xFF0051B3)
+// Editorial Warm Paper Palette — Light Mode
+val AtelierLightBackground = Color(0xFFF6F2EA)
+val AtelierLightSurfaceLow = Color(0xFFFFFDF9)
+val AtelierLightSurfaceMid = Color(0xFFEFEAE0)
+val AtelierLightSurfaceHigh = Color(0xFFE7E0D3)
+val AtelierLightCodeSurface = Color(0xFFEFEAE0)
+val AtelierLightOutlineVariant = Color(0xFFDDD4C5)
+val AtelierLightOutlineStrong = Color(0xFFC8BCA8)
+val AtelierLightOnSurface = Color(0xFF1B1814)
+val AtelierLightOnSurfaceVariant = Color(0xFF645C50)
+val AtelierLightMuted = Color(0xFF8A8072)
+val AtelierLightPrimary = Color(0xFF0D7A6F)
+val AtelierLightPrimaryLip = Color(0xFF095B53)
+val AtelierLightOnPrimary = Color(0xFFFFFDF9)
+val AtelierLightPrimaryContainer = Color(0xFFD9F2EE)
+val AtelierLightOnPrimaryContainer = Color(0xFF085049)
 
-// Apple-Inspired OLED Neutral Palette — Dark Mode
-val JoyDarkBackground = Color(0xFF000000)
-val JoyDarkSurfaceLow = Color(0xFF111214)
-val JoyDarkSurfaceHigh = Color(0xFF1C1C1E)
-val JoyDarkCodeSurface = Color(0xFF0A0B0D)
-val JoyDarkOutlineVariant = Color(0xFF26272B)
-val JoyDarkOnSurface = Color(0xFFF5F5F7)
-val JoyDarkOnSurfaceVariant = Color(0xFF98989F)
-val JoyDarkMuted = Color(0xFF636366)
-val JoyDarkPrimary = Color(0xFF0A84FF)
-val JoyDarkPrimaryLip = Color(0xFF0066CC)
-val JoyDarkOnPrimary = Color(0xFFFFFFFF)
-val JoyDarkPrimaryContainer = Color(0xFF122338)
-val JoyDarkOnPrimaryContainer = Color(0xFF7DC0FF)
+// Editorial Warm Charcoal Palette — Dark Mode
+val AtelierDarkBackground = Color(0xFF0E0D0B)
+val AtelierDarkSurfaceLow = Color(0xFF171512)
+val AtelierDarkSurfaceMid = Color(0xFF1F1C18)
+val AtelierDarkSurfaceHigh = Color(0xFF28241E)
+val AtelierDarkCodeSurface = Color(0xFF12100E)
+val AtelierDarkOutlineVariant = Color(0xFF2F2A24)
+val AtelierDarkOutlineStrong = Color(0xFF423B31)
+val AtelierDarkOnSurface = Color(0xFFF4EFE6)
+val AtelierDarkOnSurfaceVariant = Color(0xFFA79E90)
+val AtelierDarkMuted = Color(0xFF736B5E)
+val AtelierDarkPrimary = Color(0xFF2DD4BF)
+val AtelierDarkPrimaryLip = Color(0xFF149B8C)
+val AtelierDarkOnPrimary = Color(0xFF081C19)
+val AtelierDarkPrimaryContainer = Color(0xFF122B28)
+val AtelierDarkOnPrimaryContainer = Color(0xFF7CEEE0)
 
-// Streak / Sprint Accents
-val StreakOrangeLight = Color(0xFFFF9500)
-val StreakOrangeTextLight = Color(0xFFB45309)
-val StreakOrangeContainerLight = Color(0xFFFFF4E5)
-val StreakOrangeDark = Color(0xFFFF9F0A)
-val StreakOrangeContainerDark = Color(0xFF2A1D08)
+// Burnished Amber — Streak / Sprint / Editorial Secondary Accent
+val StreakAmberLight = Color(0xFFD97706)
+val StreakAmberTextLight = Color(0xFF9A4D04)
+val StreakAmberContainerLight = Color(0xFFFDECD3)
+val StreakAmberDark = Color(0xFFF5A623)
+val StreakAmberTextDark = Color(0xFFF7BE5C)
+val StreakAmberContainerDark = Color(0xFF2B1F0B)
 
-// Semantic Colors — DSA Difficulty & Judge Verdicts (WCAG AA on containers)
-val EasyDotLight = Color(0xFF34C759)
-val EasyTextLight = Color(0xFF047857)
-val EasyContainerLight = Color(0xFFD1FAE5)
-val EasyTextDark = Color(0xFF30D158)
-val EasyContainerDark = Color(0xFF0F291A)
+// Semantic Colors — DSA Difficulty & Judge Verdicts (Harmonized WCAG AA)
+val EasyDotLight = Color(0xFF16A34A)
+val EasyTextLight = Color(0xFF15803D)
+val EasyContainerLight = Color(0xFFDCFCE7)
+val EasyTextDark = Color(0xFF4ADE80)
+val EasyContainerDark = Color(0xFF11291B)
 
-val MediumDotLight = Color(0xFFFF9F0A)
-val MediumTextLight = Color(0xFFB45309)
+val MediumDotLight = Color(0xFFD97706)
+val MediumTextLight = Color(0xFF9A4D04)
 val MediumContainerLight = Color(0xFFFEF3C7)
-val MediumTextDark = Color(0xFFFFD60A)
-val MediumContainerDark = Color(0xFF2B2209)
+val MediumTextDark = Color(0xFFFBBF24)
+val MediumContainerDark = Color(0xFF2C2109)
 
-val HardDotLight = Color(0xFFFF3B30)
+val HardDotLight = Color(0xFFE11D48)
 val HardTextLight = Color(0xFFBE123C)
-val HardContainerLight = Color(0xFFFFE4E6)
-val HardTextDark = Color(0xFFFF453A)
-val HardContainerDark = Color(0xFF331417)
+val HardContainerLight = Color(0xFFFFE4E8)
+val HardTextDark = Color(0xFFFB7185)
+val HardContainerDark = Color(0xFF32141B)
 
-val ReCeDotLight = Color(0xFFAF52DE)
+val ReCeDotLight = Color(0xFF9333EA)
 val ReCeTextLight = Color(0xFF7E22CE)
 val ReCeContainerLight = Color(0xFFF3E8FF)
-val ReCeTextDark = Color(0xFFBF5AF2)
-val ReCeContainerDark = Color(0xFF291636)
+val ReCeTextDark = Color(0xFFC084FC)
+val ReCeContainerDark = Color(0xFF271636)
 
-// Mint Success Accent (Roadmap completion, Goal ring, Progress bars)
-val MintSuccessLight = Color(0xFF10B981)
-val MintSuccessLipLight = Color(0xFF059669)
-val MintSuccessDark = Color(0xFF30D158)
-val MintSuccessLipDark = Color(0xFF22A947)
+// Success Accent (Roadmap completion, Goal ring, Progress bars)
+val MintSuccessLight = Color(0xFF0D7A6F)
+val MintSuccessLipLight = Color(0xFF095B53)
+val MintSuccessDark = Color(0xFF2DD4BF)
+val MintSuccessLipDark = Color(0xFF149B8C)
 
-// Refined Hero Card Gradient (Subtle Slate/Blue)
-val HeroGradientStartLight = Color(0xFF0A84FF)
-val HeroGradientEndLight = Color(0xFF005BBB)
-val HeroGradientStartDark = Color(0xFF162436)
-val HeroGradientEndDark = Color(0xFF0C121C)
+// Editorial Hero Card Gradient (Deep Forest-Teal Ink in both themes for contrast & craft)
+val HeroGradientStartLight = Color(0xFF163834)
+val HeroGradientEndLight = Color(0xFF1D2421)
+val HeroGlowLight = Color(0xFF2DD4BF)
 
-// 365-Day Canvas Heatmap — Fresh Mint Intensity Ramp
+val HeroGradientStartDark = Color(0xFF192825)
+val HeroGradientEndDark = Color(0xFF141310)
+val HeroGlowDark = Color(0xFF2DD4BF)
+
+val HeroInkPrimary = Color(0xFFF6F2EA)
+val HeroInkMuted = Color(0xFFC2B9AA)
+
+// 365-Day Canvas Heatmap — Verdigris Teal Intensity Ramp
 val HeatmapLightRamp = listOf(
-    Color(0xFFE5E5EA),
-    Color(0xFFA7F3D0),
-    Color(0xFF34D399),
-    Color(0xFF10B981),
-    Color(0xFF059669)
+    Color(0xFFE7E0D3),
+    Color(0xFFB5E6DE),
+    Color(0xFF65C9BC),
+    Color(0xFF1E9B8E),
+    Color(0xFF0D7A6F)
 )
 
 val HeatmapDarkRamp = listOf(
-    Color(0xFF1C1C1E),
-    Color(0xFF123823),
-    Color(0xFF176038),
-    Color(0xFF22A947),
-    Color(0xFF30D158)
+    Color(0xFF211E1A),
+    Color(0xFF133831),
+    Color(0xFF195C50),
+    Color(0xFF228B7A),
+    Color(0xFF2DD4BF)
 )

@@ -46,9 +46,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.offbyone.core.ui.components.AestheticCard
@@ -93,8 +97,13 @@ fun PracticeScreen(
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Practice",
-                            style = MaterialTheme.typography.headlineSmall
+                            text = buildAnnotatedString {
+                                append("Practice")
+                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
+                                    append(".")
+                                }
+                            },
+                            style = MaterialTheme.typography.headlineMedium
                         )
                         val totalCount = state.apiManifest?.totalProblems ?: state.manifest?.totalProblems
                         if (totalCount != null && totalCount > 0) {
@@ -143,6 +152,7 @@ fun PracticeScreen(
                             icon = AppIcons.Bolt,
                             accentColor = semantics.streakText,
                             accentContainer = semantics.streakContainer,
+                            indexLabel = "01",
                             onClick = onOpenPatternSprint,
                             modifier = Modifier.weight(1f)
                         )
@@ -152,6 +162,7 @@ fun PracticeScreen(
                             icon = AppIcons.Extension,
                             accentColor = semantics.easyText,
                             accentContainer = semantics.easyContainer,
+                            indexLabel = "02",
                             onClick = onOpenParsons,
                             modifier = Modifier.weight(1f)
                         )
@@ -176,7 +187,7 @@ fun PracticeScreen(
                             }
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -709,13 +720,26 @@ private fun ProblemListCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(
-                    text = "$displayNumber. ${problem.title}",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "#$displayNumber",
+                        style = MonoTabularStyle.copy(
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = problem.title,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
