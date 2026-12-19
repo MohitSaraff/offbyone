@@ -44,12 +44,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -355,14 +357,18 @@ private fun AtelierFloatingNavBar(
                                             .background(MaterialTheme.colorScheme.primary)
                                     )
                                 }
+                                val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+                                val cappedLabelSp = (10.5f * fontScale.coerceAtMost(1.25f) / fontScale).sp
                                 Text(
                                     text = destination.label,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 10.5.sp,
+                                        fontSize = cappedLabelSp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                     ),
                                     color = contentColor,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

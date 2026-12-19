@@ -11,6 +11,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -111,7 +113,10 @@ fun HomeScreen(
                                     append(".")
                                 }
                             },
-                            style = MaterialTheme.typography.headlineMedium
+                            style = MaterialTheme.typography.headlineMedium,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                         val totalProblems = state.apiManifest?.totalProblems ?: state.manifest?.totalProblems
                         val tier = state.smartAnalysis?.currentReadinessTier
@@ -1062,6 +1067,7 @@ private fun CompactAudienceToggle(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DailyChallengeHeroCard(
     daily: DailyChallenge,
@@ -1075,10 +1081,11 @@ private fun DailyChallengeHeroCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -1095,7 +1102,9 @@ private fun DailyChallengeHeroCard(
                             "DAILY EDITION · ${daily.date}"
                         },
                         style = EditorialOverlineStyle,
-                        color = semantics.heroOnSurfaceMuted
+                        color = semantics.heroOnSurfaceMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 DifficultyBadge(difficulty = daily.difficulty)
@@ -1107,9 +1116,9 @@ private fun DailyChallengeHeroCard(
                     style = MaterialTheme.typography.headlineMedium,
                     color = semantics.heroOnSurface
                 )
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     if (daily.pattern.isNotBlank()) {
                         Surface(
@@ -1121,6 +1130,8 @@ private fun DailyChallengeHeroCard(
                                 text = daily.pattern,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = semantics.heroOnSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
@@ -1133,7 +1144,8 @@ private fun DailyChallengeHeroCard(
                         Text(
                             text = "$meta (est.)",
                             style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
-                            color = semantics.heroOnSurfaceMuted
+                            color = semantics.heroOnSurfaceMuted,
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         )
                     }
                 }
