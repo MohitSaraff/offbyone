@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -60,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import com.example.offbyone.core.ui.components.DotGridBackground
 import com.example.offbyone.core.ui.navigation.AppNavigator
 import com.example.offbyone.core.ui.navigation.HomeRoute
 import com.example.offbyone.core.ui.navigation.LearnRoute
@@ -73,6 +75,7 @@ import com.example.offbyone.core.ui.navigation.TopLevelDestination
 import com.example.offbyone.core.ui.navigation.WorkspaceRoute
 import com.example.offbyone.core.ui.navigation.rememberAppNavigationState
 import com.example.offbyone.core.ui.theme.LocalSemanticColors
+import com.example.offbyone.core.ui.theme.MonoTabularStyle
 import com.example.offbyone.core.ui.theme.OffByOneTheme
 import com.example.offbyone.core.ui.theme.ThemeMode
 import com.example.offbyone.feature.drills.ParsonsScreen
@@ -133,21 +136,23 @@ fun OffByOneAppRoot(
         val navigationState = rememberAppNavigationState(startRoute = HomeRoute)
         val navigator = remember(navigationState) { AppNavigator(navigationState) }
 
-        Scaffold(
-            contentWindowInsets = WindowInsets(0.dp),
-            containerColor = MaterialTheme.colorScheme.background,
-            bottomBar = {
-                if (navigationState.isTopLevelCurrent) {
-                    AtelierFloatingNavBar(
-                        destinations = TOP_LEVEL_DESTINATIONS,
-                        currentRoute = navigationState.topLevelRoute,
-                        onSelect = { destination ->
-                            navigator.navigateToTopLevel(destination.route)
-                        }
-                    )
+        DotGridBackground {
+            Scaffold(
+                contentWindowInsets = WindowInsets(0.dp),
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+                bottomBar = {
+                    if (navigationState.isTopLevelCurrent) {
+                        WorkbenchDockNavBar(
+                            destinations = TOP_LEVEL_DESTINATIONS,
+                            currentRoute = navigationState.topLevelRoute,
+                            onSelect = { destination ->
+                                navigator.navigateToTopLevel(destination.route)
+                            }
+                        )
+                    }
                 }
-            }
-        ) { innerPadding ->
+            ) { innerPadding ->
             val entryProvider = entryProvider<NavKey> {
                 entry<HomeRoute> {
                     HomeScreen(
@@ -239,34 +244,40 @@ fun OffByOneAppRoot(
                 entries = navigationState.toDecoratedEntries(entryProvider),
                 onBack = { navigator.goBack() }
             )
+            }
         }
     }
 }
 
 @Composable
-private fun AtelierFloatingNavBar(
+private fun WorkbenchDockNavBar(
     destinations: List<TopLevelDestination>,
     currentRoute: NavKey,
     onSelect: (TopLevelDestination) -> Unit
 ) {
     val semantics = LocalSemanticColors.current
     val haptics = LocalHapticFeedback.current
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val cappedLabelSp = (9.5f * fontScale.coerceAtMost(1.08f) / fontScale).sp
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(26.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, semantics.hairlineStrong),
-            tonalElevation = 0.dp,
-            shadowElevation = if (semantics.isDark) 10.dp else 6.dp
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
         ) {
+            // Bold structural top ink divider
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(if (semantics.isDark) 1.25.dp else 1.5.dp)
+                    .background(if (semantics.isDark) MaterialTheme.colorScheme.outlineVariant else semantics.hairlineStrong)
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -280,34 +291,34 @@ private fun AtelierFloatingNavBar(
                     val isPressed by interactionSource.collectIsPressedAsState()
                     val scale by animateFloatAsState(
                         targetValue = if (isPressed) 0.94f else 1f,
-                        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium),
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessHigh),
                         label = "navItemScale"
                     )
-                    val pillColor by animateColorAsState(
+                    val tileBg by animateColorAsState(
                         targetValue = if (isSelected) {
                             MaterialTheme.colorScheme.primaryContainer
                         } else {
                             Color.Transparent
                         },
-                        animationSpec = tween(durationMillis = 200),
-                        label = "navPillBg"
+                        animationSpec = tween(durationMillis = 150),
+                        label = "navTileBg"
                     )
-                    val pillBorder by animateColorAsState(
+                    val tileBorder by animateColorAsState(
                         targetValue = if (isSelected) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                            if (semantics.isDark) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else semantics.hairlineStrong
                         } else {
                             Color.Transparent
                         },
-                        animationSpec = tween(durationMillis = 200),
-                        label = "navPillBorder"
+                        animationSpec = tween(durationMillis = 150),
+                        label = "navTileBorder"
                     )
                     val contentColor by animateColorAsState(
                         targetValue = if (isSelected) {
-                            MaterialTheme.colorScheme.primary
+                            if (semantics.isDark) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        animationSpec = tween(durationMillis = 200),
+                        animationSpec = tween(durationMillis = 150),
                         label = "navContentColor"
                     )
 
@@ -318,7 +329,7 @@ private fun AtelierFloatingNavBar(
                                 scaleX = scale
                                 scaleY = scale
                             }
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .semantics { selected = isSelected }
                             .clickable(
                                 interactionSource = interactionSource,
@@ -328,42 +339,40 @@ private fun AtelierFloatingNavBar(
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onSelect(destination)
                             },
-                        shape = RoundedCornerShape(20.dp),
-                        color = pillColor,
-                        border = BorderStroke(1.dp, pillBorder),
+                        shape = RoundedCornerShape(8.dp),
+                        color = tileBg,
+                        border = BorderStroke(1.25.dp, tileBorder),
                         tonalElevation = 0.dp,
                         shadowElevation = 0.dp
                     ) {
                         Column(
-                            modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Icon(
-                                imageVector = if (isSelected) destination.selectedIcon else destination.icon,
-                                contentDescription = destination.contentDescription,
-                                tint = contentColor,
-                                modifier = Modifier.size(20.dp)
+                            // Top active LED accent bar
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(if (isSelected) 0.55f else 0f)
+                                    .height(2.5.dp)
+                                    .background(MaterialTheme.colorScheme.primary)
                             )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            Column(
+                                modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                if (isSelected) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(4.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary)
-                                    )
-                                }
-                                val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-                                val cappedLabelSp = (10.5f * fontScale.coerceAtMost(1.25f) / fontScale).sp
+                                Icon(
+                                    imageVector = if (isSelected) destination.selectedIcon else destination.icon,
+                                    contentDescription = destination.contentDescription,
+                                    tint = contentColor,
+                                    modifier = Modifier.size(19.dp)
+                                )
                                 Text(
-                                    text = destination.label,
-                                    style = MaterialTheme.typography.labelSmall.copy(
+                                    text = destination.label.uppercase(),
+                                    style = MonoTabularStyle.copy(
                                         fontSize = cappedLabelSp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        letterSpacing = 0.5.sp
                                     ),
                                     color = contentColor,
                                     maxLines = 1,

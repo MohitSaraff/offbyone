@@ -91,20 +91,37 @@ fun LearnScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0.dp),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             TopAppBar(
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = buildAnnotatedString {
-                                append("Learn")
-                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
-                                    append(".")
-                                }
-                            },
-                            style = MaterialTheme.typography.headlineMedium
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Learn",
+                                style = MaterialTheme.typography.headlineMedium
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(5.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f))
+                            ) {
+                                Text(
+                                    text = if (state.mode == LearnMode.STUDY_PLAN) "ROADMAP" else "TRACKS",
+                                    style = MonoTabularStyle.copy(
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.8.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                         Text(
                             text = if (state.mode == LearnMode.STUDY_PLAN) {
                                 if (state.selectedAudience == "professional") {
@@ -115,7 +132,7 @@ fun LearnScreen(
                             } else {
                                 "${state.availableTopics.size} pattern mastery tracks"
                             },
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MonoTabularStyle.copy(fontSize = 11.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -123,7 +140,7 @@ fun LearnScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = Color.Transparent
                 )
             )
         }

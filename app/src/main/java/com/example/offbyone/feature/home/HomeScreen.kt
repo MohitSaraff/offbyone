@@ -1,13 +1,23 @@
 package com.example.offbyone.feature.home
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -101,23 +111,42 @@ fun HomeScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0.dp),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             TopAppBar(
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = buildAnnotatedString {
-                                append("OffByOne")
-                                withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
-                                    append(".")
-                                }
-                            },
-                            style = MaterialTheme.typography.headlineMedium,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "OffByOne",
+                                style = MaterialTheme.typography.headlineMedium,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(5.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (semantics.isDark) Color.White.copy(alpha = 0.2f) else semantics.hardShadow
+                                )
+                            ) {
+                                Text(
+                                    text = "+1",
+                                    style = MonoTabularStyle.copy(
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
                         val totalProblems = state.apiManifest?.totalProblems ?: state.manifest?.totalProblems
                         val tier = state.smartAnalysis?.currentReadinessTier
                         if (totalProblems != null || !tier.isNullOrBlank()) {
@@ -159,7 +188,7 @@ fun HomeScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = Color.Transparent
                 )
             )
         }
@@ -432,7 +461,7 @@ fun HomeScreen(
                                             icon = AppIcons.Bolt,
                                             accentColor = semantics.streakText,
                                             accentContainer = semantics.streakContainer,
-                                            indexLabel = "01",
+                                            indexLabel = "[S]",
                                             onClick = onOpenPatternSprint,
                                             modifier = Modifier.weight(1f)
                                         )
@@ -440,9 +469,9 @@ fun HomeScreen(
                                             title = "Timed Mock",
                                             subtitle = "2 Med · 45 min",
                                             icon = AppIcons.Timer,
-                                            accentColor = MaterialTheme.colorScheme.primary,
-                                            accentContainer = MaterialTheme.colorScheme.primaryContainer,
-                                            indexLabel = "02",
+                                            accentColor = MaterialTheme.colorScheme.secondary,
+                                            accentContainer = MaterialTheme.colorScheme.secondaryContainer,
+                                            indexLabel = "[M]",
                                             onClick = onStartMock,
                                             modifier = Modifier.weight(1f)
                                         )
@@ -457,7 +486,7 @@ fun HomeScreen(
                                             icon = AppIcons.Extension,
                                             accentColor = semantics.easyText,
                                             accentContainer = semantics.easyContainer,
-                                            indexLabel = "03",
+                                            indexLabel = "[P]",
                                             onClick = onOpenParsons,
                                             modifier = Modifier.weight(1f)
                                         )
@@ -471,7 +500,7 @@ fun HomeScreen(
                                             icon = AppIcons.Casino,
                                             accentColor = semantics.mediumText,
                                             accentContainer = semantics.mediumContainer,
-                                            indexLabel = "04",
+                                            indexLabel = "[R]",
                                             onClick = {
                                                 viewModel.openRandomJudgedProblem { slug ->
                                                     onOpenProblem(slug, null)
@@ -650,105 +679,163 @@ private fun AsymmetricStreakBento(
     )
     val trackColor = MaterialTheme.colorScheme.outlineVariant
     val activeColor = semantics.mintSuccess
+    var showWeekStrip by remember { mutableStateOf(false) }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Left wider bento: Streak & Daily Goal Ring
+        // Left wider interactive workbench card: Tap to flip between Goal Ring & 7-Day Cadence LEDs
         AestheticCard(
+            onClick = { showWeekStrip = !showWeekStrip },
             modifier = Modifier
-                .weight(1.35f)
+                .weight(1.38f)
                 .fillMaxHeight()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
+                    .padding(14.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.Top
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    Text(
+                        text = if (showWeekStrip) "7-DAY STREAK" else "DAILY GOAL",
+                        style = EditorialOverlineStyle,
+                        color = semantics.streakText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Text(
-                            text = "DAILY CADENCE",
-                            style = EditorialOverlineStyle,
-                            color = semantics.streakText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Row(
-                            verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "$streakDays",
-                                style = EditorialStatStyle.copy(fontSize = 32.sp),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1
-                            )
-                            Text(
-                                text = "day streak",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(bottom = 5.dp)
-                            )
-                        }
-                    }
-
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.size(64.dp)
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val strokeWidth = 6.dp.toPx()
-                            drawArc(
-                                color = trackColor,
-                                startAngle = -90f,
-                                sweepAngle = 360f,
-                                useCenter = false,
-                                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                            )
-                            drawArc(
-                                color = activeColor,
-                                startAngle = -90f,
-                                sweepAngle = 360f * animatedProgress,
-                                useCenter = false,
-                                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                            )
-                        }
-                        Text(
-                            text = "$todaySolved/$dailyGoal",
-                            style = MonoTabularStyle.copy(
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
+                            text = if (showWeekStrip) "RING" else "7D",
+                            style = MonoTabularStyle.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                         )
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
-                DashedHairlineDivider()
                 Spacer(Modifier.height(8.dp))
+
+                AnimatedContent(
+                    targetState = showWeekStrip,
+                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+                    label = "cadenceToggle"
+                ) { weekMode ->
+                    if (!weekMode) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "${streakDays}d",
+                                    style = EditorialStatStyle.copy(fontSize = 30.sp),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = "active streak",
+                                    style = MonoTabularStyle.copy(fontSize = 11.sp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.size(62.dp)
+                            ) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val strokeWidth = 6.dp.toPx()
+                                    drawArc(
+                                        color = trackColor,
+                                        startAngle = -90f,
+                                        sweepAngle = 360f,
+                                        useCenter = false,
+                                        style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+                                    )
+                                    drawArc(
+                                        color = activeColor,
+                                        startAngle = -90f,
+                                        sweepAngle = 360f * animatedProgress,
+                                        useCenter = false,
+                                        style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+                                    )
+                                }
+                                Text(
+                                    text = "$todaySolved/$dailyGoal",
+                                    style = MonoTabularStyle.copy(
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    } else {
+                        val litCount = streakDays.coerceIn(0, 7)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                (1..7).forEach { dayNum ->
+                                    val isLit = dayNum <= litCount
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(26.dp)
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .background(
+                                                    if (isLit) semantics.mintSuccess else MaterialTheme.colorScheme.surfaceContainerHigh
+                                                )
+                                        )
+                                        Text(
+                                            text = "D$dayNum",
+                                            style = MonoTabularStyle.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold),
+                                            color = if (isLit) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                DashedHairlineDivider()
+                Spacer(Modifier.height(6.dp))
 
                 Text(
                     text = if (todaySolved >= dailyGoal) {
-                        "Goal complete · $todaySolved/$dailyGoal today"
+                        "GOAL HIT · $todaySolved/$dailyGoal TODAY"
                     } else {
-                        "${dailyGoal - todaySolved} more solve for today's goal"
+                        "${dailyGoal - todaySolved} MORE TO HIT GOAL · TAP TO FLIP"
                     },
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MonoTabularStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                     color = if (todaySolved >= dailyGoal) {
                         semantics.easyText
                     } else {
@@ -777,7 +864,9 @@ private fun AsymmetricStreakBento(
                 Text(
                     text = "SOLVED",
                     style = EditorialOverlineStyle,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
 
                 Text(
@@ -859,9 +948,9 @@ private fun HardBonusCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     DifficultyBadge(difficulty = bonus.difficulty)
                     if (bonus.primaryPattern.isNotBlank()) {
@@ -870,14 +959,18 @@ private fun HardBonusCard(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         )
                     }
                     if (bonus.estimatedMinutes != null) {
                         Text(
                             text = "~${bonus.estimatedMinutes}m",
                             style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         )
                     }
                 }
@@ -897,80 +990,144 @@ private fun SmartRecommendationsBlock(
     analysis: SmartAnalysis,
     onOpenRecommendation: (SmartRecommendation) -> Unit
 ) {
+    val semantics = LocalSemanticColors.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         analysis.topRecommendations.take(3).forEachIndexed { idx, rec ->
+            var expanded by remember(rec.slug) { mutableStateOf(false) }
+            val diffStripeColor = when (rec.difficulty.lowercase()) {
+                "easy" -> semantics.easyDot
+                "medium" -> semantics.mediumDot
+                "hard" -> semantics.hardDot
+                else -> MaterialTheme.colorScheme.primary
+            }
+
             AestheticCard(onClick = { onOpenRecommendation(rec) }) {
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .height(IntrinsicSize.Min)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Box(
+                        modifier = Modifier
+                            .width(4.dp)
+                            .fillMaxHeight()
+                            .background(diffStripeColor)
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(
-                            modifier = Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "0${idx + 1}",
-                                style = MonoTabularStyle.copy(
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = rec.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        DifficultyBadge(difficulty = rec.difficulty)
-                    }
-
-                    Text(
-                        text = rec.whyRecommended,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (rec.primaryPattern.isNotBlank()) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = rec.primaryPattern,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    text = "#${idx + 1}",
+                                    style = MonoTabularStyle.copy(
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = rec.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            DifficultyBadge(difficulty = rec.difficulty)
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (rec.primaryPattern.isNotBlank()) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    ) {
+                                        Text(
+                                            text = rec.primaryPattern,
+                                            style = MonoTabularStyle.copy(fontSize = 10.5.sp),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                rec.estimatedMinutes?.let { mins ->
+                                    Text(
+                                        text = "~${mins}m",
+                                        style = MonoTabularStyle.copy(fontSize = 11.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(5.dp),
+                                color = if (expanded) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (expanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .clickable { expanded = !expanded }
+                            ) {
+                                Text(
+                                    text = if (expanded) "HIDE" else "WHY?",
+                                    style = MonoTabularStyle.copy(
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = if (expanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                                 )
                             }
                         }
-                        rec.difficultyScore?.let { score ->
-                            Text(
-                                text = "Score $score",
-                                style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        rec.estimatedMinutes?.let { mins ->
-                            Text(
-                                text = "~${mins}m",
-                                style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+
+                        AnimatedVisibility(
+                            visible = expanded,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                DashedHairlineDivider()
+                                Text(
+                                    text = rec.whyRecommended,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                rec.difficultyScore?.let { score ->
+                                    Text(
+                                        text = "DIFFICULTY SCORE: $score",
+                                        style = MonoTabularStyle.copy(
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -1097,9 +1254,9 @@ private fun DailyChallengeHeroCard(
                     )
                     Text(
                         text = if (daily.isOfflineFallback) {
-                            "OFFLINE EDITION · ${daily.date}"
+                            "OFFLINE TICKET · ${daily.date}"
                         } else {
-                            "DAILY EDITION · ${daily.date}"
+                            "DAILY TICKET · ${daily.date}"
                         },
                         style = EditorialOverlineStyle,
                         color = semantics.heroOnSurfaceMuted,
@@ -1122,28 +1279,28 @@ private fun DailyChallengeHeroCard(
                 ) {
                     if (daily.pattern.isNotBlank()) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color.White.copy(alpha = 0.10f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+                            shape = RoundedCornerShape(6.dp),
+                            color = Color.White.copy(alpha = 0.09f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
                         ) {
                             Text(
                                 text = daily.pattern,
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MonoTabularStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
                                 color = semantics.heroOnSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
                     if (daily.estimatedMinutes != null || daily.difficultyScore != null) {
                         val meta = listOfNotNull(
-                            daily.difficultyScore?.let { "Score $it" },
-                            daily.estimatedMinutes?.let { "~${it}m" }
+                            daily.difficultyScore?.let { "SCORE $it" },
+                            daily.estimatedMinutes?.let { "~${it}M" }
                         ).joinToString(" · ")
                         Text(
-                            text = "$meta (est.)",
-                            style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
+                            text = meta,
+                            style = MonoTabularStyle.copy(fontSize = 11.sp),
                             color = semantics.heroOnSurfaceMuted,
                             modifier = Modifier.align(Alignment.CenterVertically)
                         )
@@ -1151,17 +1308,21 @@ private fun DailyChallengeHeroCard(
                 }
             }
 
-            DashedHairlineDivider(color = Color.White.copy(alpha = 0.16f))
+            DashedHairlineDivider(color = Color.White.copy(alpha = 0.18f))
 
             TactileButton(
                 onClick = onClick,
                 containerColor = semantics.heroGlow,
-                lipColor = Color(0xFF149B8C),
-                contentColor = Color(0xFF081C19)
+                lipColor = Color(0xFF9A4400),
+                contentColor = Color(0xFF0B0C0F)
             ) {
                 Text(
-                    text = "Solve Daily Challenge",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                    text = "SOLVE DAILY CHALLENGE",
+                    style = MonoTabularStyle.copy(
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp
+                    )
                 )
                 Spacer(Modifier.width(8.dp))
                 Icon(

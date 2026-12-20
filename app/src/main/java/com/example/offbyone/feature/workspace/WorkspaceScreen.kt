@@ -56,6 +56,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -141,7 +142,8 @@ fun WorkspaceScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0.dp),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             TopAppBar(
                 title = {
@@ -256,7 +258,7 @@ fun WorkspaceScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = Color.Transparent
                 )
             )
         }
@@ -269,10 +271,10 @@ fun WorkspaceScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
             ) {
                 MonochromeSegmentedControl(
-                    options = listOf("Problem", "Code", "Output"),
+                    options = listOf("spec.md", "solution.py", "judge.out"),
                     selectedIndex = pagerState.currentPage,
                     onSelect = { idx ->
                         scope.launch { pagerState.animateScrollToPage(idx) }
@@ -281,7 +283,7 @@ fun WorkspaceScreen(
             }
             DashedHairlineDivider(
                 modifier = Modifier.padding(horizontal = 16.dp),
-                color = MaterialTheme.colorScheme.outlineVariant
+                color = semantics.hairlineStrong
             )
 
             when {
