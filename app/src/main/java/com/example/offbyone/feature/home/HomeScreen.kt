@@ -705,7 +705,7 @@ private fun AsymmetricStreakBento(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (showWeekStrip) "7-DAY CADENCE" else "DAILY GOAL",
+                        text = if (showWeekStrip) "7-DAY STREAK" else "DAILY GOAL",
                         style = EditorialOverlineStyle,
                         color = semantics.streakText,
                         maxLines = 1,
@@ -789,15 +789,14 @@ private fun AsymmetricStreakBento(
                             }
                         }
                     } else {
-                        val days = listOf("M", "T", "W", "T", "F", "S", "S")
                         val litCount = streakDays.coerceIn(0, 7)
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                days.forEachIndexed { idx, dayLabel ->
-                                    val isLit = idx >= (7 - litCount)
+                                (1..7).forEach { dayNum ->
+                                    val isLit = dayNum <= litCount
                                     Column(
                                         modifier = Modifier.weight(1f),
                                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -813,9 +812,10 @@ private fun AsymmetricStreakBento(
                                                 )
                                         )
                                         Text(
-                                            text = dayLabel,
-                                            style = MonoTabularStyle.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
-                                            color = if (isLit) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                            text = "D$dayNum",
+                                            style = MonoTabularStyle.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold),
+                                            color = if (isLit) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
                                         )
                                     }
                                 }
