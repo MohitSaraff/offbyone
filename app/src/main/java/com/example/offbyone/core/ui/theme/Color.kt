@@ -55,13 +55,15 @@ val WorkbenchDarkOnSecondaryContainer = Color(0xFF93C5FD)
 
 // Hero / Contest Ticket Surface Tokens (High-Contrast Dark Instrument Card in both modes)
 val HeroTicketSurfaceDark = Color(0xFF161922)
-val HeroTicketSurfaceLight = Color(0xFF14171F)
+val HeroTicketSurfaceLight = Color(0xFFFFF8EE)
 val HeroTicketBorderDark = Color(0xFFFF8A1E)
-val HeroTicketBorderLight = Color(0xFF111318)
+val HeroTicketBorderLight = Color(0xFF181B22)
 val HeroGlowDark = Color(0xFFFF8A1E)
-val HeroGlowLight = Color(0xFFFF8A1E)
+val HeroGlowLight = Color(0xFFC84B00)
 val HeroInkPrimary = Color(0xFFF8FAFC)
 val HeroInkMuted = Color(0xFFA0A8BA)
+val HeroInkPrimaryLight = Color(0xFF111318)
+val HeroInkMutedLight = Color(0xFF525866)
 
 // Difficulty Badges — Authentic Coding-Judge Signal Hues
 // Easy — Acid Emerald
