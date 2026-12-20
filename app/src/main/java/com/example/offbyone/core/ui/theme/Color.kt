@@ -2,104 +2,130 @@ package com.example.offbyone.core.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Editorial Warm Paper Palette — Light Mode
-val AtelierLightBackground = Color(0xFFF6F2EA)
-val AtelierLightSurfaceLow = Color(0xFFFFFDF9)
-val AtelierLightSurfaceMid = Color(0xFFEFEAE0)
-val AtelierLightSurfaceHigh = Color(0xFFE7E0D3)
-val AtelierLightCodeSurface = Color(0xFFEFEAE0)
-val AtelierLightOutlineVariant = Color(0xFFDDD4C5)
-val AtelierLightOutlineStrong = Color(0xFFC8BCA8)
-val AtelierLightOnSurface = Color(0xFF1B1814)
-val AtelierLightOnSurfaceVariant = Color(0xFF645C50)
-val AtelierLightMuted = Color(0xFF8A8072)
-val AtelierLightPrimary = Color(0xFF0D7A6F)
-val AtelierLightPrimaryLip = Color(0xFF095B53)
-val AtelierLightOnPrimary = Color(0xFFFFFDF9)
-val AtelierLightPrimaryContainer = Color(0xFFD9F2EE)
-val AtelierLightOnPrimaryContainer = Color(0xFF085049)
+// -----------------------------------------------------------------------------
+// OffByOne "Workbench" Palette — Tactile Competitive-Coding Instrument
+// Inspired by engineering graph notebooks, mechanical keyboards, and coding judges.
+// Light: Crisp drafting paper (#F4F2EC), pure card white, bold ink shadows, signal orange.
+// Dark: Graphite pitch (#0B0C0F), machined slate cards, hard shadows, signal orange + emerald.
+// -----------------------------------------------------------------------------
 
-// Editorial Warm Charcoal Palette — Dark Mode
-val AtelierDarkBackground = Color(0xFF0E0D0B)
-val AtelierDarkSurfaceLow = Color(0xFF171512)
-val AtelierDarkSurfaceMid = Color(0xFF1F1C18)
-val AtelierDarkSurfaceHigh = Color(0xFF28241E)
-val AtelierDarkCodeSurface = Color(0xFF12100E)
-val AtelierDarkOutlineVariant = Color(0xFF2F2A24)
-val AtelierDarkOutlineStrong = Color(0xFF423B31)
-val AtelierDarkOnSurface = Color(0xFFF4EFE6)
-val AtelierDarkOnSurfaceVariant = Color(0xFFA79E90)
-val AtelierDarkMuted = Color(0xFF736B5E)
-val AtelierDarkPrimary = Color(0xFF2DD4BF)
-val AtelierDarkPrimaryLip = Color(0xFF149B8C)
-val AtelierDarkOnPrimary = Color(0xFF081C19)
-val AtelierDarkPrimaryContainer = Color(0xFF122B28)
-val AtelierDarkOnPrimaryContainer = Color(0xFF7CEEE0)
+// Light Mode — Drafting Paper & Ink
+val WorkbenchLightBackground = Color(0xFFF4F2EC)
+val WorkbenchLightSurfaceLow = Color(0xFFFFFFFF)
+val WorkbenchLightSurfaceMid = Color(0xFFEBE8DF)
+val WorkbenchLightSurfaceHigh = Color(0xFFE2DED3)
+val WorkbenchLightOnSurface = Color(0xFF111318)
+val WorkbenchLightOnSurfaceVariant = Color(0xFF525866)
+val WorkbenchLightOutline = Color(0xFFCBD0DC)
+val WorkbenchLightOutlineStrong = Color(0xFF181B22)
+val WorkbenchLightDotGrid = Color(0xFFD6D2C7)
+val WorkbenchLightHardShadow = Color(0xFF181B22)
 
-// Burnished Amber — Streak / Sprint / Editorial Secondary Accent
-val StreakAmberLight = Color(0xFFD97706)
-val StreakAmberTextLight = Color(0xFF9A4D04)
-val StreakAmberContainerLight = Color(0xFFFDECD3)
-val StreakAmberDark = Color(0xFFF5A623)
-val StreakAmberTextDark = Color(0xFFF7BE5C)
-val StreakAmberContainerDark = Color(0xFF2B1F0B)
+// Light Mode — Signal Orange & Blueprint Cobalt
+val WorkbenchLightPrimary = Color(0xFFE85D04)
+val WorkbenchLightOnPrimary = Color(0xFFFFFFFF)
+val WorkbenchLightPrimaryContainer = Color(0xFFFFEDE0)
+val WorkbenchLightOnPrimaryContainer = Color(0xFF9A3400)
+val WorkbenchLightSecondary = Color(0xFF2563EB)
+val WorkbenchLightOnSecondary = Color(0xFFFFFFFF)
+val WorkbenchLightSecondaryContainer = Color(0xFFDBEAFE)
+val WorkbenchLightOnSecondaryContainer = Color(0xFF1E3A8A)
 
-// Semantic Colors — DSA Difficulty & Judge Verdicts (Harmonized WCAG AA)
+// Dark Mode — Graphite Workbench
+val WorkbenchDarkBackground = Color(0xFF0B0C0F)
+val WorkbenchDarkSurfaceLow = Color(0xFF14161C)
+val WorkbenchDarkSurfaceMid = Color(0xFF1C1F27)
+val WorkbenchDarkSurfaceHigh = Color(0xFF252934)
+val WorkbenchDarkOnSurface = Color(0xFFF3F5F8)
+val WorkbenchDarkOnSurfaceVariant = Color(0xFF949CAE)
+val WorkbenchDarkOutline = Color(0xFF2A2F3D)
+val WorkbenchDarkOutlineStrong = Color(0xFF424A5E)
+val WorkbenchDarkDotGrid = Color(0xFF1D212B)
+val WorkbenchDarkHardShadow = Color(0xFF000000)
+
+// Dark Mode — Signal Orange & Electric Cobalt
+val WorkbenchDarkPrimary = Color(0xFFFF8A1E)
+val WorkbenchDarkOnPrimary = Color(0xFF0B0C0F)
+val WorkbenchDarkPrimaryContainer = Color(0xFF2E1B0A)
+val WorkbenchDarkOnPrimaryContainer = Color(0xFFFFB870)
+val WorkbenchDarkSecondary = Color(0xFF60A5FA)
+val WorkbenchDarkOnSecondary = Color(0xFF081426)
+val WorkbenchDarkSecondaryContainer = Color(0xFF132238)
+val WorkbenchDarkOnSecondaryContainer = Color(0xFF93C5FD)
+
+// Hero / Contest Ticket Surface Tokens (High-Contrast Dark Instrument Card in both modes)
+val HeroTicketSurfaceDark = Color(0xFF161922)
+val HeroTicketSurfaceLight = Color(0xFF14171F)
+val HeroTicketBorderDark = Color(0xFFFF8A1E)
+val HeroTicketBorderLight = Color(0xFF111318)
+val HeroGlowDark = Color(0xFFFF8A1E)
+val HeroGlowLight = Color(0xFFFF8A1E)
+val HeroInkPrimary = Color(0xFFF8FAFC)
+val HeroInkMuted = Color(0xFFA0A8BA)
+
+// Difficulty Badges — Authentic Coding-Judge Signal Hues
+// Easy — Acid Emerald
 val EasyDotLight = Color(0xFF16A34A)
 val EasyTextLight = Color(0xFF15803D)
 val EasyContainerLight = Color(0xFFDCFCE7)
+val EasyDotDark = Color(0xFF22C55E)
 val EasyTextDark = Color(0xFF4ADE80)
-val EasyContainerDark = Color(0xFF11291B)
+val EasyContainerDark = Color(0xFF0D2818)
 
+// Medium — Signal Amber
 val MediumDotLight = Color(0xFFD97706)
-val MediumTextLight = Color(0xFF9A4D04)
+val MediumTextLight = Color(0xFFB45309)
 val MediumContainerLight = Color(0xFFFEF3C7)
+val MediumDotDark = Color(0xFFF59E0B)
 val MediumTextDark = Color(0xFFFBBF24)
-val MediumContainerDark = Color(0xFF2C2109)
+val MediumContainerDark = Color(0xFF2B1F0A)
 
+// Hard — Signal Crimson
 val HardDotLight = Color(0xFFE11D48)
 val HardTextLight = Color(0xFFBE123C)
-val HardContainerLight = Color(0xFFFFE4E8)
+val HardContainerLight = Color(0xFFFFE4E6)
+val HardDotDark = Color(0xFFF43F5E)
 val HardTextDark = Color(0xFFFB7185)
-val HardContainerDark = Color(0xFF32141B)
+val HardContainerDark = Color(0xFF2E1019)
 
-val ReCeDotLight = Color(0xFF9333EA)
+// Streak & Sprint Accents — Volt Gold/Orange
+val StreakAmberLight = Color(0xFFE85D04)
+val StreakTextLight = Color(0xFFB45309)
+val StreakContainerLight = Color(0xFFFFEDD5)
+val StreakAmberDark = Color(0xFFFF9F1C)
+val StreakTextDark = Color(0xFFFBBF24)
+val StreakContainerDark = Color(0xFF2B1D0A)
+
+// Judge Verdicts
+val AcTextLight = Color(0xFF15803D)
+val AcContainerLight = Color(0xFFDCFCE7)
+val AcTextDark = Color(0xFF4ADE80)
+val AcContainerDark = Color(0xFF0D2818)
+
+val WaTextLight = Color(0xFFBE123C)
+val WaContainerLight = Color(0xFFFFE4E6)
+val WaTextDark = Color(0xFFFB7185)
+val WaContainerDark = Color(0xFF2E1019)
+
+val TleTextLight = Color(0xFFB45309)
+val TleContainerLight = Color(0xFFFEF3C7)
+val TleTextDark = Color(0xFFFBBF24)
+val TleContainerDark = Color(0xFF2B1F0A)
+
 val ReCeTextLight = Color(0xFF7E22CE)
 val ReCeContainerLight = Color(0xFFF3E8FF)
 val ReCeTextDark = Color(0xFFC084FC)
-val ReCeContainerDark = Color(0xFF271636)
+val ReCeContainerDark = Color(0xFF241336)
 
-// Success Accent (Roadmap completion, Goal ring, Progress bars)
-val MintSuccessLight = Color(0xFF0D7A6F)
-val MintSuccessLipLight = Color(0xFF095B53)
-val MintSuccessDark = Color(0xFF2DD4BF)
-val MintSuccessLipDark = Color(0xFF149B8C)
+// Heatmap 5-Level Ramp — GitHub/LeetCode Emerald Scale
+val HeatmapLight0 = Color(0xFFE6E3DA)
+val HeatmapLight1 = Color(0xFFBBF7D0)
+val HeatmapLight2 = Color(0xFF4ADE80)
+val HeatmapLight3 = Color(0xFF16A34A)
+val HeatmapLight4 = Color(0xFF166534)
 
-// Editorial Hero Card Gradient (Deep Forest-Teal Ink in both themes for contrast & craft)
-val HeroGradientStartLight = Color(0xFF163834)
-val HeroGradientEndLight = Color(0xFF1D2421)
-val HeroGlowLight = Color(0xFF2DD4BF)
-
-val HeroGradientStartDark = Color(0xFF192825)
-val HeroGradientEndDark = Color(0xFF141310)
-val HeroGlowDark = Color(0xFF2DD4BF)
-
-val HeroInkPrimary = Color(0xFFF6F2EA)
-val HeroInkMuted = Color(0xFFC2B9AA)
-
-// 365-Day Canvas Heatmap — Verdigris Teal Intensity Ramp
-val HeatmapLightRamp = listOf(
-    Color(0xFFE7E0D3),
-    Color(0xFFB5E6DE),
-    Color(0xFF65C9BC),
-    Color(0xFF1E9B8E),
-    Color(0xFF0D7A6F)
-)
-
-val HeatmapDarkRamp = listOf(
-    Color(0xFF211E1A),
-    Color(0xFF133831),
-    Color(0xFF195C50),
-    Color(0xFF228B7A),
-    Color(0xFF2DD4BF)
-)
+val HeatmapDark0 = Color(0xFF1A1E26)
+val HeatmapDark1 = Color(0xFF0E4429)
+val HeatmapDark2 = Color(0xFF006D32)
+val HeatmapDark3 = Color(0xFF26A641)
+val HeatmapDark4 = Color(0xFF39D353)

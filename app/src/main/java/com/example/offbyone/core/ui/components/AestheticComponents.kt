@@ -1,11 +1,15 @@
 package com.example.offbyone.core.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
@@ -16,16 +20,21 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -43,9 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
@@ -54,25 +61,70 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.offbyone.core.ui.theme.EditorialOverlineStyle
-import com.example.offbyone.core.ui.theme.EditorialStatStyle
 import com.example.offbyone.core.ui.theme.LocalSemanticColors
 import com.example.offbyone.core.ui.theme.MonoTabularStyle
 import kotlinx.coroutines.delay
 
-private val CardShape = RoundedCornerShape(20.dp)
-private val HeroShape = RoundedCornerShape(24.dp)
-private val ButtonShape = RoundedCornerShape(14.dp)
-private val PillShape = RoundedCornerShape(999.dp)
+private val CardShape = RoundedCornerShape(12.dp)
+private val HeroCardShape = RoundedCornerShape(14.dp)
+private val ButtonShape = RoundedCornerShape(10.dp)
+private val PillShape = RoundedCornerShape(8.dp)
+private val SegmentedOuterShape = RoundedCornerShape(10.dp)
+private val SegmentedInnerShape = RoundedCornerShape(7.dp)
 
+/**
+ * Engineering graph-paper dot-matrix background canvas.
+ * Gives every screen the tactile feel of an algorithm scratchpad / whiteboard.
+ */
+@Composable
+fun DotGridBackground(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val semantics = LocalSemanticColors.current
+    val bgColor = MaterialTheme.colorScheme.background
+    val dotColor = semantics.dotGrid
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(bgColor)
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val spacing = 20.dp.toPx()
+            val radius = 1.1.dp.toPx()
+            var y = spacing * 0.5f
+            while (y < size.height) {
+                var x = spacing * 0.5f
+                while (x < size.width) {
+                    drawCircle(
+                        color = dotColor,
+                        radius = radius,
+                        center = Offset(x, y)
+                    )
+                    x += spacing
+                }
+                y += spacing
+            }
+        }
+        content()
+    }
+}
+
+/**
+ * Crisp entrance animation for workbench modules.
+ */
 @Composable
 fun StaggeredEntrance(
     index: Int,
@@ -81,354 +133,229 @@ fun StaggeredEntrance(
 ) {
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (index > 0) {
-            delay((index.coerceAtMost(8) * 40L))
-        }
+        delay((index * 45L).coerceAtMost(240L))
         visible = true
     }
-    val alpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
-        label = "staggerAlpha"
-    )
-    val offsetY by animateFloatAsState(
-        targetValue = if (visible) 0f else 18f,
-        animationSpec = spring(
-            dampingRatio = 0.82f,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "staggerOffsetY"
-    )
-    Box(
-        modifier = modifier.graphicsLayer {
-            this.alpha = alpha
-            translationY = offsetY
-        }
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+            slideInVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium
+                ),
+                initialOffsetY = { it / 14 }
+            )
     ) {
         content()
     }
 }
 
+/**
+ * Technical dashed rule divider (like a tear-off ticket perforation or blueprint rule).
+ */
 @Composable
 fun DashedHairlineDivider(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.outlineVariant,
-    dashLength: Float = 8f,
-    gapLength: Float = 6f
+    strokeWidth: Dp = 1.dp
 ) {
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(1.dp)
+            .height(strokeWidth)
     ) {
         drawLine(
             color = color,
             start = Offset(0f, size.height / 2f),
             end = Offset(size.width, size.height / 2f),
-            strokeWidth = 1.dp.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashLength, gapLength), 0f)
+            strokeWidth = strokeWidth.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
         )
     }
 }
 
+/**
+ * Tactile 3D offset-shadow workbench card.
+ * Features a crisp machined border and a solid hard drop-shadow that physically
+ * depresses when pressed (clickable variant).
+ */
 @Composable
 fun AestheticCard(
     modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-    borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     shape: Shape = CardShape,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val semantics = LocalSemanticColors.current
-    val haptics = LocalHapticFeedback.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (onClick != null && isPressed) 0.982f else 1f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
-        label = "cardScale"
-    )
-    val specularColor = if (semantics.isDark) {
-        Color.White.copy(alpha = 0.045f)
-    } else {
-        Color.White.copy(alpha = 0.75f)
-    }
-
-    val interactiveModifier = if (onClick != null) {
-        Modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(shape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                role = Role.Button
-            ) {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            }
-    } else {
-        Modifier
-    }
-
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(interactiveModifier),
-        shape = shape,
-        color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
-    ) {
-        Column(
-            modifier = Modifier.drawBehind {
-                drawLine(
-                    color = specularColor,
-                    start = Offset(20.dp.toPx(), 0.5.dp.toPx()),
-                    end = Offset(size.width - 20.dp.toPx(), 0.5.dp.toPx()),
-                    strokeWidth = 1.dp.toPx()
-                )
-            },
-            content = content
-        )
-    }
-}
-
-@Composable
-fun HeroAccentCard(
-    modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val semantics = LocalSemanticColors.current
-    val primaryColor = MaterialTheme.colorScheme.primary
     val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (onClick != null && isPressed) 0.982f else 1f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
-        label = "heroAccentScale"
+
+    val shadowOffset = if (semantics.isDark) 3.dp else 3.dp
+    val pressOffset by animateDpAsState(
+        targetValue = if (onClick != null && isPressed) shadowOffset else 0.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessHigh
+        ),
+        label = "cardPressOffset"
     )
 
-    val interactiveModifier = if (onClick != null) {
-        Modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CardShape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                role = Role.Button
-            ) {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            }
+    val resolvedBorderColor = if (semantics.isDark) {
+        borderColor
     } else {
-        Modifier
+        if (borderColor == MaterialTheme.colorScheme.outlineVariant) {
+            semantics.hairlineStrong.copy(alpha = 0.78f)
+        } else {
+            borderColor
+        }
     }
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(interactiveModifier),
-        shape = CardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(
-            1.dp,
-            primaryColor.copy(alpha = if (semantics.isDark) 0.40f else 0.28f)
-        ),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
-    ) {
-        Column(
-            modifier = Modifier.drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            primaryColor.copy(alpha = if (semantics.isDark) 0.12f else 0.08f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.92f, 0f),
-                        radius = size.width * 0.65f
-                    ),
-                    center = Offset(size.width * 0.92f, 0f),
-                    radius = size.width * 0.65f
-                )
-            },
-            content = content
+    val shadowColor = if (semantics.isDark) {
+        semantics.hardShadow.copy(alpha = 0.85f)
+    } else {
+        semantics.hardShadow.copy(alpha = 0.16f)
+    }
+
+    Box(modifier = modifier.padding(end = shadowOffset, bottom = shadowOffset)) {
+        // Hard 3D offset shadow plate
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .offset(x = shadowOffset, y = shadowOffset)
+                .clip(shape)
+                .background(shadowColor)
         )
+
+        val clickableModifier = if (onClick != null) {
+            Modifier
+                .offset(x = pressOffset, y = pressOffset)
+                .clip(shape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    role = Role.Button
+                ) {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                }
+        } else {
+            Modifier
+        }
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(clickableModifier),
+            shape = shape,
+            color = containerColor,
+            border = BorderStroke(if (semantics.isDark) 1.25.dp else 1.5.dp, resolvedBorderColor),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp
+        ) {
+            Column(content = content)
+        }
     }
 }
 
+/**
+ * High-contrast Contest Ticket / Instrument Hero Card.
+ * Replaces generic AI radial-glow cards with a sharp dark chassis, signal-orange
+ * top instrument strip, technical corner ticks, and physical 3D offset shadow.
+ */
 @Composable
 fun GamifiedHeroBannerCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable BoxScope.() -> Unit
 ) {
     val semantics = LocalSemanticColors.current
     val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (onClick != null && isPressed) 0.980f else 1f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium),
-        label = "heroBannerScale"
-    )
-    val gradient = remember(semantics.heroGradientStart, semantics.heroGradientEnd) {
-        Brush.linearGradient(
-            colors = listOf(semantics.heroGradientStart, semantics.heroGradientEnd)
-        )
-    }
-    val borderColor = semantics.heroGlow.copy(alpha = if (semantics.isDark) 0.30f else 0.24f)
-    val glowPrimary = semantics.heroGlow
-    val glowAmber = semantics.streakAccent
 
-    val interactiveModifier = if (onClick != null) {
-        Modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                role = Role.Button
-            ) {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            }
+    val shadowOffset = 4.dp
+    val pressOffset by animateDpAsState(
+        targetValue = if (onClick != null && isPressed) shadowOffset else 0.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessHigh
+        ),
+        label = "heroPressOffset"
+    )
+
+    val shadowPlateColor = if (semantics.isDark) {
+        semantics.heroGlow.copy(alpha = 0.28f)
     } else {
-        Modifier
+        semantics.hardShadow
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(interactiveModifier)
-            .clip(HeroShape)
-            .background(gradient)
-            .drawBehind {
-                // Faint editorial radial glow in top-right (verdigris teal)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            glowPrimary.copy(alpha = 0.22f),
-                            glowPrimary.copy(alpha = 0.05f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.92f, size.height * 0.08f),
-                        radius = size.maxDimension * 0.72f
-                    ),
-                    center = Offset(size.width * 0.92f, size.height * 0.08f),
-                    radius = size.maxDimension * 0.72f
-                )
-                // Warm amber counter-glow in bottom-left
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            glowAmber.copy(alpha = 0.12f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.08f, size.height * 0.95f),
-                        radius = size.maxDimension * 0.55f
-                    ),
-                    center = Offset(size.width * 0.08f, size.height * 0.95f),
-                    radius = size.maxDimension * 0.55f
-                )
-                // Subtle architectural hairline accent near top edge
-                drawLine(
-                    color = Color.White.copy(alpha = 0.14f),
-                    start = Offset(24.dp.toPx(), 1.dp.toPx()),
-                    end = Offset(size.width - 24.dp.toPx(), 1.dp.toPx()),
-                    strokeWidth = 1.dp.toPx()
-                )
-            }
-            .border(1.dp, borderColor, HeroShape)
-    ) {
-        Column(content = content)
-    }
-}
-
-@Composable
-fun TactileButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    containerColor: Color = MaterialTheme.colorScheme.primary,
-    lipColor: Color = LocalSemanticColors.current.primaryLip,
-    contentColor: Color = MaterialTheme.colorScheme.onPrimary,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-    content: @Composable RowScope.() -> Unit
-) {
-    val haptics = LocalHapticFeedback.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val effectiveBg = if (enabled) containerColor else MaterialTheme.colorScheme.surfaceContainerHigh
-    val effectiveLip = if (enabled) lipColor else MaterialTheme.colorScheme.outlineVariant
-    val effectiveContent = if (enabled) contentColor else MaterialTheme.colorScheme.onSurfaceVariant
-
-    val pressFraction by animateFloatAsState(
-        targetValue = if (enabled && isPressed) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessHigh),
-        label = "tactilePress"
-    )
-    val lipHeightDp: Dp = 2.5.dp
-
-    Box(
-        modifier = modifier
-            .graphicsLayer {
-                val s = 1f - (0.018f * pressFraction)
-                scaleX = s
-                scaleY = s
-            }
-            .clip(ButtonShape)
-            .background(effectiveLip)
-            .clickable(
-                enabled = enabled,
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                role = Role.Button
-            ) {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            }
-            .padding(bottom = lipHeightDp)
-    ) {
+    Box(modifier = modifier.padding(end = shadowOffset, bottom = shadowOffset)) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    translationY = pressFraction * lipHeightDp.toPx()
+                .matchParentSize()
+                .offset(x = shadowOffset, y = shadowOffset)
+                .clip(HeroCardShape)
+                .background(shadowPlateColor)
+        )
+
+        val interactionMod = if (onClick != null) {
+            Modifier
+                .offset(x = pressOffset, y = pressOffset)
+                .clip(HeroCardShape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    role = Role.Button
+                ) {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
                 }
-                .clip(ButtonShape)
-                .background(effectiveBg)
-                .border(
-                    width = 1.dp,
-                    color = if (enabled) {
-                        Color.White.copy(alpha = 0.16f)
-                    } else {
-                        MaterialTheme.colorScheme.outlineVariant
-                    },
-                    shape = ButtonShape
-                )
+        } else {
+            Modifier.clip(HeroCardShape)
+        }
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(interactionMod),
+            shape = HeroCardShape,
+            color = semantics.heroStart,
+            border = BorderStroke(
+                width = 1.75.dp,
+                color = if (semantics.isDark) semantics.heroAccent.copy(alpha = 0.75f) else semantics.heroAccent
+            ),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 46.dp)
-                    .padding(contentPadding),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CompositionLocalProvider(LocalContentColor provides effectiveContent) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Signature signal-orange hardware instrument top bar
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .background(semantics.heroGlow)
+                )
+                Box(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    // Subtle corner registration marks
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val tickLen = 8.dp.toPx()
+                        val inset = 10.dp.toPx()
+                        val tickColor = Color.White.copy(alpha = 0.14f)
+                        val sw = 1.dp.toPx()
+                        // Top-right tick
+                        drawLine(tickColor, Offset(size.width - inset - tickLen, inset), Offset(size.width - inset, inset), sw)
+                        drawLine(tickColor, Offset(size.width - inset, inset), Offset(size.width - inset, inset + tickLen), sw)
+                        // Bottom-left tick
+                        drawLine(tickColor, Offset(inset, size.height - inset), Offset(inset + tickLen, size.height - inset), sw)
+                        drawLine(tickColor, Offset(inset, size.height - inset - tickLen), Offset(inset, size.height - inset), sw)
+                    }
                     content()
                 }
             }
@@ -436,200 +363,238 @@ fun TactileButton(
     }
 }
 
+/**
+ * Mechanical keycap CTA button with a solid 4dp base lip that collapses on press.
+ */
+@Composable
+fun TactileButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    containerColor: Color = MaterialTheme.colorScheme.primary,
+    lipColor: Color = Color.Unspecified,
+    contentColor: Color = MaterialTheme.colorScheme.onPrimary,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+    content: @Composable RowScope.() -> Unit
+) {
+    val semantics = LocalSemanticColors.current
+    val haptics = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val lipHeight = 4.dp
+    val offsetY by animateDpAsState(
+        targetValue = if (isPressed && enabled) lipHeight else 0.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessHigh
+        ),
+        label = "keycapPressY"
+    )
+
+    val effectiveContainer = if (enabled) containerColor else containerColor.copy(alpha = 0.40f)
+    val effectiveLip = when {
+        !enabled -> containerColor.copy(alpha = 0.20f)
+        lipColor != Color.Unspecified -> lipColor
+        semantics.isDark -> Color(0xFF9A4400)
+        else -> semantics.hardShadow
+    }
+    val effectiveContent = if (enabled) contentColor else contentColor.copy(alpha = 0.65f)
+    val borderStrokeColor = if (semantics.isDark) {
+        Color.White.copy(alpha = 0.14f)
+    } else {
+        semantics.hardShadow
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 50.dp)
+            .padding(bottom = lipHeight)
+    ) {
+        // Mechanical keycap base
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .offset(y = lipHeight)
+                .clip(ButtonShape)
+                .background(effectiveLip)
+        )
+
+        // Keycap top surface
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 46.dp)
+                .offset(y = offsetY)
+                .clip(ButtonShape)
+                .background(effectiveContainer)
+                .border(1.5.dp, borderStrokeColor, ButtonShape)
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    role = Role.Button
+                ) {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            CompositionLocalProvider(LocalContentColor provides effectiveContent) {
+                Row(
+                    modifier = Modifier.padding(contentPadding),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = content
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Mechanical Workbench Launcher Tile with physical 3D press, left accent rail,
+ * and a miniature keyboard shortcut cap ([S], [P], [T], [M] or index tag).
+ */
 @Composable
 fun BentoActionTile(
     title: String,
     subtitle: String,
     icon: ImageVector,
+    accentColor: Color,
+    accentContainer: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    accentColor: Color = MaterialTheme.colorScheme.primary,
-    accentContainer: Color = MaterialTheme.colorScheme.primaryContainer,
     indexLabel: String? = null
 ) {
     val semantics = LocalSemanticColors.current
     val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.968f else 1f,
-        animationSpec = spring(dampingRatio = 0.60f, stiffness = Spring.StiffnessMedium),
-        label = "bentoScale"
+
+    val shadowOffset = 3.dp
+    val pressOffset by animateDpAsState(
+        targetValue = if (isPressed) shadowOffset else 0.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessHigh
+        ),
+        label = "bentoPressOffset"
     )
 
-    Surface(
-        modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CardShape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                role = Role.Button
-            ) {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            },
-        shape = CardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
-    ) {
+    val tileBorder = if (semantics.isDark) {
+        MaterialTheme.colorScheme.outlineVariant
+    } else {
+        semantics.hairlineStrong.copy(alpha = 0.80f)
+    }
+    val shadowColor = if (semantics.isDark) {
+        semantics.hardShadow.copy(alpha = 0.85f)
+    } else {
+        semantics.hardShadow.copy(alpha = 0.16f)
+    }
+
+    Box(modifier = modifier.padding(end = shadowOffset, bottom = shadowOffset)) {
         Box(
             modifier = Modifier
+                .matchParentSize()
+                .offset(x = shadowOffset, y = shadowOffset)
+                .clip(CardShape)
+                .background(shadowColor)
+        )
+
+        Surface(
+            modifier = Modifier
                 .fillMaxWidth()
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                accentColor.copy(alpha = if (semantics.isDark) 0.11f else 0.07f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.95f, size.height * 0.05f),
-                            radius = size.maxDimension * 0.72f
-                        ),
-                        center = Offset(size.width * 0.95f, size.height * 0.05f),
-                        radius = size.maxDimension * 0.72f
-                    )
-                }
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 108.dp)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
+                .offset(x = pressOffset, y = pressOffset)
+                .clip(CardShape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    role = Role.Button
                 ) {
-                    Surface(
-                        modifier = Modifier.size(38.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        color = accentContainer,
-                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
-                        tonalElevation = 0.dp,
-                        shadowElevation = 0.dp
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+            shape = CardShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(if (semantics.isDark) 1.25.dp else 1.5.dp, tileBorder),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Top colored status bar strip
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(accentColor)
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 104.dp)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = accentColor,
-                                modifier = Modifier.size(18.dp)
-                            )
+                        Surface(
+                            modifier = Modifier.size(34.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            color = accentContainer,
+                            border = BorderStroke(1.25.dp, accentColor.copy(alpha = 0.55f)),
+                            tonalElevation = 0.dp,
+                            shadowElevation = 0.dp
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = accentColor,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        if (indexLabel != null) {
+                            // Keycap legend badge
+                            Surface(
+                                shape = RoundedCornerShape(5.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Text(
+                                    text = indexLabel,
+                                    style = MonoTabularStyle.copy(
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
                         }
                     }
 
-                    if (!indexLabel.isNullOrBlank()) {
-                        Text(
-                            text = indexLabel,
-                            style = EditorialStatStyle.copy(fontSize = 20.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                        )
-                    } else {
-                        Icon(
-                            imageVector = AppIcons.ArrowForward,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
+                    Spacer(Modifier.height(10.dp))
 
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun MonochromeSegmentedControl(
-    options: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val haptics = LocalHapticFeedback.current
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            options.forEachIndexed { index, label ->
-                val selected = index == selectedIndex
-                val bgColor by animateColorAsState(
-                    targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    animationSpec = tween(durationMillis = 180),
-                    label = "segmentBg"
-                )
-                val contentColor by animateColorAsState(
-                    targetValue = if (selected) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    animationSpec = tween(durationMillis = 180),
-                    label = "segmentContent"
-                )
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 38.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            if (!selected) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSelect(index)
-                            }
-                        },
-                    shape = RoundedCornerShape(12.dp),
-                    color = bgColor,
-                    tonalElevation = 0.dp,
-                    shadowElevation = 0.dp
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                            ),
-                            color = contentColor,
+                            text = title,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = subtitle,
+                            style = MonoTabularStyle.copy(fontSize = 11.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -638,65 +603,84 @@ fun MonochromeSegmentedControl(
     }
 }
 
+/**
+ * Tactile workbench filter tag chip.
+ */
 @Composable
 fun MonochromePillChip(
-    selected: Boolean,
     label: String,
+    selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    leadingDotColor: Color? = null,
     leadingIcon: ImageVector? = null
 ) {
+    val semantics = LocalSemanticColors.current
     val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessHigh),
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessHigh
+        ),
         label = "chipScale"
     )
-    val bgColor by animateColorAsState(
+
+    val containerColor by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
+            MaterialTheme.colorScheme.primary
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
-        animationSpec = tween(durationMillis = 160),
+        animationSpec = tween(durationMillis = 150),
         label = "chipBg"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = tween(durationMillis = 150),
+        label = "chipFg"
     )
     val borderColor by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+            if (semantics.isDark) MaterialTheme.colorScheme.primary else semantics.hardShadow
         } else {
-            MaterialTheme.colorScheme.outlineVariant
+            if (semantics.isDark) MaterialTheme.colorScheme.outlineVariant else semantics.hairlineStrong.copy(alpha = 0.55f)
         },
-        animationSpec = tween(durationMillis = 160),
+        animationSpec = tween(durationMillis = 150),
         label = "chipBorder"
     )
 
     Surface(
         modifier = modifier
+            .heightIn(min = 38.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .heightIn(min = 38.dp)
             .clip(PillShape)
+            .semantics { this.selected = selected }
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
-                role = Role.Button
+                role = Role.Tab
             ) {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             },
         shape = PillShape,
-        color = bgColor,
-        border = BorderStroke(width = 1.dp, color = borderColor),
+        color = containerColor,
+        border = BorderStroke(1.25.dp, borderColor),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -704,24 +688,23 @@ fun MonochromePillChip(
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    tint = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.size(15.dp)
+                    tint = contentColor,
+                    modifier = Modifier.size(14.dp)
+                )
+            } else if (leadingDotColor != null) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(if (selected) contentColor else leadingDotColor)
                 )
             }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
                 ),
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+                color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -729,92 +712,317 @@ fun MonochromePillChip(
     }
 }
 
+/**
+ * Technical hardware-style segmented switch.
+ */
+@Composable
+fun MonochromeSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val semantics = LocalSemanticColors.current
+    val haptics = LocalHapticFeedback.current
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = SegmentedOuterShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(
+            1.25.dp,
+            if (semantics.isDark) MaterialTheme.colorScheme.outlineVariant else semantics.hairlineStrong.copy(alpha = 0.65f)
+        ),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            options.forEachIndexed { index, label ->
+                val isSelected = index == selectedIndex
+                val bg by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        Color.Transparent
+                    },
+                    animationSpec = tween(durationMillis = 150),
+                    label = "segBg"
+                )
+                val fg by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = tween(durationMillis = 150),
+                    label = "segFg"
+                )
+
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 38.dp)
+                        .clip(SegmentedInnerShape)
+                        .semantics { selected = isSelected }
+                        .clickable(
+                            role = Role.Tab
+                        ) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelect(index)
+                        },
+                    shape = SegmentedInnerShape,
+                    color = bg,
+                    border = if (isSelected && !semantics.isDark) {
+                        BorderStroke(1.dp, semantics.hardShadow)
+                    } else {
+                        null
+                    },
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            style = MonoTabularStyle.copy(
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            ),
+                            color = fg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Code-comment technical section header (`// SECTION TITLE`) with solid divider and right badge.
+ * Distinctly developer-craft instead of generic editorial AI headers.
+ */
 @Composable
 fun SectionHeaderRow(
     title: String,
-    trailing: String? = null,
     modifier: Modifier = Modifier,
+    trailing: String? = null,
     indexLabel: String? = null
 ) {
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (!indexLabel.isNullOrBlank()) {
-            Text(
-                text = indexLabel,
-                style = MonoTabularStyle.copy(
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
         Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
+            text = buildAnnotatedString {
+                withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
+                    append("// ")
+                }
+                append(title.uppercase())
+            },
+            style = EditorialOverlineStyle.copy(fontSize = 12.sp, letterSpacing = 0.9.sp),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        DashedHairlineDivider(
-            modifier = Modifier.weight(1f),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant)
         )
         if (!trailing.isNullOrBlank()) {
+            Surface(
+                shape = RoundedCornerShape(5.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Text(
+                    text = trailing.uppercase(),
+                    style = MonoTabularStyle.copy(
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Crisp hardware-LED status badge pill.
+ */
+@Composable
+fun StatusDotPill(
+    label: String,
+    dotColor: Color,
+    modifier: Modifier = Modifier,
+    textColor: Color = MaterialTheme.colorScheme.onSurface,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(6.dp),
+        color = containerColor,
+        border = BorderStroke(1.dp, dotColor.copy(alpha = 0.45f)),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(dotColor)
+            )
             Text(
-                text = trailing.uppercase(),
-                style = EditorialOverlineStyle,
-                color = MaterialTheme.colorScheme.primary,
+                text = label,
+                style = MonoTabularStyle.copy(
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = textColor,
                 maxLines = 1
             )
         }
     }
 }
 
+/**
+ * Subtle disclosure row for build-time heuristic estimates.
+ */
 @Composable
-fun StatusDotPill(
-    label: String,
-    dotColor: Color = MaterialTheme.colorScheme.primary,
-    textColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+fun HeuristicDisclaimerRow(
+    text: String = "Readiness tier, difficulty scores, time estimates, and recommendations are build-time heuristics.",
     modifier: Modifier = Modifier
 ) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 2.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(
+            imageVector = AppIcons.Info,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(top = 1.dp)
+                .size(13.dp)
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/**
+ * Compact badge indicating the Python judge verification status of a problem.
+ */
+@Composable
+fun QualityVerificationBadge(
+    verificationStatus: String,
+    dataQualityStatus: String,
+    qualityFlags: List<String> = emptyList(),
+    modifier: Modifier = Modifier
+) {
+    val semantics = LocalSemanticColors.current
+    val needsReview = verificationStatus.equals("unverified", ignoreCase = true) ||
+        dataQualityStatus.equals("needs-review", ignoreCase = true) ||
+        dataQualityStatus.equals("unverified", ignoreCase = true) ||
+        qualityFlags.isNotEmpty()
+    val isVerified = verificationStatus.equals("verified", ignoreCase = true) && !needsReview
+
+    val (label, bg, fg, dot) = when {
+        isVerified -> Quad("VERIFIED", semantics.easyContainer, semantics.easyText, semantics.easyDot)
+        needsReview -> Quad("REVIEW", semantics.mediumContainer, semantics.mediumText, semantics.mediumDot)
+        else -> Quad("UNVERIFIED", MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.outline)
+    }
+    StatusDotPill(
+        label = label,
+        dotColor = dot,
+        textColor = fg,
+        containerColor = bg,
+        modifier = modifier
+    )
+}
+
+/**
+ * Compact clickable tag chip for topic/pattern navigation.
+ */
+@Composable
+fun ClickableTagChip(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
+) {
+    val haptics = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessHigh
+        ),
+        label = "tagScale"
+    )
+
     Surface(
-        modifier = modifier.semantics { contentDescription = label },
-        shape = PillShape,
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                role = Role.Button
+            ) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            },
+        shape = RoundedCornerShape(6.dp),
         color = containerColor,
-        border = BorderStroke(1.dp, dotColor.copy(alpha = 0.25f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(dotColor.copy(alpha = 0.20f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(5.dp)
-                        .clip(CircleShape)
-                        .background(dotColor)
-                )
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = textColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        Text(
+            text = label,
+            style = MonoTabularStyle.copy(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium
+            ),
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+        )
     }
 }
+
+private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
