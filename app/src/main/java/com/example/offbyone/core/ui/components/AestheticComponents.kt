@@ -947,16 +947,32 @@ fun QualityVerificationBadge(
     modifier: Modifier = Modifier
 ) {
     val semantics = LocalSemanticColors.current
-    val needsReview = verificationStatus.equals("unverified", ignoreCase = true) ||
+    val isWarning = verificationStatus.equals("unverified", ignoreCase = true) ||
         dataQualityStatus.equals("needs-review", ignoreCase = true) ||
         dataQualityStatus.equals("unverified", ignoreCase = true) ||
         qualityFlags.isNotEmpty()
-    val isVerified = verificationStatus.equals("verified", ignoreCase = true) && !needsReview
+    val isVerified = verificationStatus.contains("verified", ignoreCase = true) && !isWarning
 
-    val (label, bg, fg, dot) = when {
-        isVerified -> Quad("VERIFIED", semantics.easyContainer, semantics.easyText, semantics.easyDot)
-        needsReview -> Quad("REVIEW", semantics.mediumContainer, semantics.mediumText, semantics.mediumDot)
-        else -> Quad("UNVERIFIED", MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.outline)
+    if (!isWarning && !isVerified && verificationStatus.isBlank() && dataQualityStatus.isBlank()) {
+        return
+    }
+
+    val label = when {
+        isWarning && qualityFlags.isNotEmpty() -> "REVIEW · ${qualityFlags.size} FLAG(S)"
+        verificationStatus.equals("unverified", ignoreCase = true) -> "UNVERIFIED"
+        dataQualityStatus.equals("needs-review", ignoreCase = true) -> "NEEDS REVIEW"
+        isVerified -> "VERIFIED"
+        else -> verificationStatus.ifBlank { dataQualityStatus }.uppercase()
+    }
+
+    val (bg, fg, dot) = when {
+        isWarning -> Triple(semantics.mediumContainer, semantics.mediumText, semantics.mediumDot)
+        isVerified -> Triple(semantics.easyContainer, semantics.easyText, semantics.easyDot)
+        else -> Triple(
+            MaterialTheme.colorScheme.surfaceContainerHigh,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            MaterialTheme.colorScheme.outline
+        )
     }
     StatusDotPill(
         label = label,
