@@ -152,6 +152,7 @@ fun ProfileScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0.dp),
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             TopAppBar(
                 title = {

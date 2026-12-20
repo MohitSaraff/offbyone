@@ -118,7 +118,9 @@ fun DotGridBackground(
                 y += spacing
             }
         }
-        content()
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+            content()
+        }
     }
 }
 

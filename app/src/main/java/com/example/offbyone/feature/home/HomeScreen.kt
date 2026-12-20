@@ -112,6 +112,7 @@ fun HomeScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0.dp),
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             TopAppBar(
                 title = {
@@ -863,7 +864,9 @@ private fun AsymmetricStreakBento(
                 Text(
                     text = "SOLVED",
                     style = EditorialOverlineStyle,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
 
                 Text(
@@ -945,9 +948,9 @@ private fun HardBonusCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     DifficultyBadge(difficulty = bonus.difficulty)
                     if (bonus.primaryPattern.isNotBlank()) {
@@ -956,14 +959,18 @@ private fun HardBonusCard(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         )
                     }
                     if (bonus.estimatedMinutes != null) {
                         Text(
                             text = "~${bonus.estimatedMinutes}m",
                             style = MonoTabularStyle.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.align(Alignment.CenterVertically)
                         )
                     }
                 }

@@ -140,6 +140,7 @@ fun OffByOneAppRoot(
             Scaffold(
                 contentWindowInsets = WindowInsets(0.dp),
                 containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onBackground,
                 bottomBar = {
                     if (navigationState.isTopLevelCurrent) {
                         WorkbenchDockNavBar(
@@ -257,7 +258,7 @@ private fun WorkbenchDockNavBar(
     val semantics = LocalSemanticColors.current
     val haptics = LocalHapticFeedback.current
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val cappedLabelSp = (10f * fontScale.coerceAtMost(1.25f) / fontScale).sp
+    val cappedLabelSp = (9.5f * fontScale.coerceAtMost(1.08f) / fontScale).sp
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -280,8 +281,8 @@ private fun WorkbenchDockNavBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 destinations.forEach { destination ->
