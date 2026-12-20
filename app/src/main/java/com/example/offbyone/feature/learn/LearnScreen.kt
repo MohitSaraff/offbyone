@@ -870,8 +870,8 @@ private fun StudyPlanHeroCard(
                 )
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = Color.White.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
+                    color = semantics.heroOnSurface.copy(alpha = 0.09f),
+                    border = BorderStroke(1.dp, semantics.heroOnSurface.copy(alpha = 0.18f))
                 ) {
                     Text(
                         text = "${roadmap.modules.size} MODULES",
@@ -898,7 +898,7 @@ private fun StudyPlanHeroCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            DashedHairlineDivider(color = Color.White.copy(alpha = 0.16f))
+            DashedHairlineDivider(color = semantics.heroOnSurface.copy(alpha = 0.16f))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -921,7 +921,7 @@ private fun StudyPlanHeroCard(
             LinearProgressIndicator(
                 progress = { progress },
                 color = semantics.heroGlow,
-                trackColor = Color.White.copy(alpha = 0.16f),
+                trackColor = semantics.heroOnSurface.copy(alpha = 0.14f),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp)
@@ -1250,7 +1250,7 @@ private fun TopicRoadmapHeroCard(roadmap: TopicRoadmap) {
             LinearProgressIndicator(
                 progress = { animatedFraction },
                 color = semantics.heroGlow,
-                trackColor = Color.White.copy(alpha = 0.16f),
+                trackColor = semantics.heroOnSurface.copy(alpha = 0.14f),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp)

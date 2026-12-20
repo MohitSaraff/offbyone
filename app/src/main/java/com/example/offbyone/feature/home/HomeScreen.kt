@@ -1280,8 +1280,8 @@ private fun DailyChallengeHeroCard(
                     if (daily.pattern.isNotBlank()) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = Color.White.copy(alpha = 0.09f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+                            color = semantics.heroOnSurface.copy(alpha = 0.08f),
+                            border = BorderStroke(1.dp, semantics.heroOnSurface.copy(alpha = 0.18f))
                         ) {
                             Text(
                                 text = daily.pattern,
@@ -1308,13 +1308,13 @@ private fun DailyChallengeHeroCard(
                 }
             }
 
-            DashedHairlineDivider(color = Color.White.copy(alpha = 0.18f))
+            DashedHairlineDivider(color = semantics.heroOnSurface.copy(alpha = 0.18f))
 
             TactileButton(
                 onClick = onClick,
                 containerColor = semantics.heroGlow,
-                lipColor = Color(0xFF9A4400),
-                contentColor = Color(0xFF0B0C0F)
+                lipColor = if (semantics.isDark) Color(0xFF9A4400) else Color(0xFF181B22),
+                contentColor = if (semantics.isDark) Color(0xFF0B0C0F) else Color.White
             ) {
                 Text(
                     text = "SOLVE DAILY CHALLENGE",

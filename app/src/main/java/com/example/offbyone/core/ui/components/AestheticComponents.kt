@@ -1,5 +1,7 @@
 package com.example.offbyone.core.ui.components
 
+import android.app.ActivityManager
+import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -52,13 +54,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -82,10 +88,21 @@ private val ButtonShape = RoundedCornerShape(10.dp)
 private val PillShape = RoundedCornerShape(8.dp)
 private val SegmentedOuterShape = RoundedCornerShape(10.dp)
 private val SegmentedInnerShape = RoundedCornerShape(7.dp)
+private val DashPathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+
+@Composable
+private fun rememberIsLowRamDevice(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        am?.isLowRamDevice == true
+    }
+}
 
 /**
  * Engineering graph-paper dot-matrix background canvas.
- * Gives every screen the tactile feel of an algorithm scratchpad / whiteboard.
+ * Uses drawWithCache + a single batched drawPoints call (instead of ~800 per-frame drawCircle calls)
+ * so scrolling and animations stay 60fps on low-end Android devices.
  */
 @Composable
 fun DotGridBackground(
@@ -95,29 +112,39 @@ fun DotGridBackground(
     val semantics = LocalSemanticColors.current
     val bgColor = MaterialTheme.colorScheme.background
     val dotColor = semantics.dotGrid
+    val isLowRam = rememberIsLowRamDevice()
+    val dotSpacingDp = if (isLowRam) 26.dp else 20.dp
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(bgColor)
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val spacing = 20.dp.toPx()
-            val radius = 1.1.dp.toPx()
-            var y = spacing * 0.5f
-            while (y < size.height) {
-                var x = spacing * 0.5f
-                while (x < size.width) {
-                    drawCircle(
-                        color = dotColor,
-                        radius = radius,
-                        center = Offset(x, y)
-                    )
-                    x += spacing
+            .drawWithCache {
+                val spacing = dotSpacingDp.toPx()
+                val diameter = 2.2.dp.toPx()
+                val cols = (size.width / spacing).toInt() + 1
+                val rows = (size.height / spacing).toInt() + 1
+                val points = ArrayList<Offset>(cols * rows)
+                var y = spacing * 0.5f
+                while (y < size.height) {
+                    var x = spacing * 0.5f
+                    while (x < size.width) {
+                        points.add(Offset(x, y))
+                        x += spacing
+                    }
+                    y += spacing
                 }
-                y += spacing
+                onDrawBehind {
+                    drawPoints(
+                        points = points,
+                        pointMode = PointMode.Points,
+                        color = dotColor,
+                        strokeWidth = diameter,
+                        cap = StrokeCap.Round
+                    )
+                }
             }
-        }
+    ) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
             content()
         }
@@ -126,6 +153,7 @@ fun DotGridBackground(
 
 /**
  * Crisp entrance animation for workbench modules.
+ * Skips stagger overhead on low-RAM devices so first paint is immediate with zero frame drops.
  */
 @Composable
 fun StaggeredEntrance(
@@ -133,21 +161,26 @@ fun StaggeredEntrance(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val isLowRam = rememberIsLowRamDevice()
+    if (isLowRam) {
+        Box(modifier = modifier) { content() }
+        return
+    }
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        delay((index * 45L).coerceAtMost(240L))
+        delay((index.coerceAtMost(4) * 40L))
         visible = true
     }
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+        enter = fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
             slideInVertically(
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMedium
                 ),
-                initialOffsetY = { it / 14 }
+                initialOffsetY = { it / 16 }
             )
     ) {
         content()
@@ -173,7 +206,7 @@ fun DashedHairlineDivider(
             start = Offset(0f, size.height / 2f),
             end = Offset(size.width, size.height / 2f),
             strokeWidth = strokeWidth.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+            pathEffect = DashPathEffect
         )
     }
 }
@@ -193,19 +226,7 @@ fun AestheticCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val semantics = LocalSemanticColors.current
-    val haptics = LocalHapticFeedback.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    val shadowOffset = if (semantics.isDark) 3.dp else 3.dp
-    val pressOffset by animateDpAsState(
-        targetValue = if (onClick != null && isPressed) shadowOffset else 0.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessHigh
-        ),
-        label = "cardPressOffset"
-    )
+    val shadowOffset = 3.dp
 
     val resolvedBorderColor = if (semantics.isDark) {
         borderColor
@@ -234,8 +255,23 @@ fun AestheticCard(
         )
 
         val clickableModifier = if (onClick != null) {
+            val haptics = LocalHapticFeedback.current
+            val interactionSource = remember { MutableInteractionSource() }
+            val isPressed by interactionSource.collectIsPressedAsState()
+            val pressOffset by animateDpAsState(
+                targetValue = if (isPressed) shadowOffset else 0.dp,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessHigh
+                ),
+                label = "cardPressOffset"
+            )
             Modifier
-                .offset(x = pressOffset, y = pressOffset)
+                .graphicsLayer {
+                    val px = pressOffset.toPx()
+                    translationX = px
+                    translationY = px
+                }
                 .clip(shape)
                 .clickable(
                     interactionSource = interactionSource,
@@ -276,24 +312,12 @@ fun GamifiedHeroBannerCard(
     content: @Composable BoxScope.() -> Unit
 ) {
     val semantics = LocalSemanticColors.current
-    val haptics = LocalHapticFeedback.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
     val shadowOffset = 4.dp
-    val pressOffset by animateDpAsState(
-        targetValue = if (onClick != null && isPressed) shadowOffset else 0.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessHigh
-        ),
-        label = "heroPressOffset"
-    )
 
     val shadowPlateColor = if (semantics.isDark) {
         semantics.heroGlow.copy(alpha = 0.28f)
     } else {
-        semantics.hardShadow
+        semantics.hardShadow.copy(alpha = 0.22f)
     }
 
     Box(modifier = modifier.padding(end = shadowOffset, bottom = shadowOffset)) {
@@ -306,8 +330,23 @@ fun GamifiedHeroBannerCard(
         )
 
         val interactionMod = if (onClick != null) {
+            val haptics = LocalHapticFeedback.current
+            val interactionSource = remember { MutableInteractionSource() }
+            val isPressed by interactionSource.collectIsPressedAsState()
+            val pressOffset by animateDpAsState(
+                targetValue = if (isPressed) shadowOffset else 0.dp,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessHigh
+                ),
+                label = "heroPressOffset"
+            )
             Modifier
-                .offset(x = pressOffset, y = pressOffset)
+                .graphicsLayer {
+                    val px = pressOffset.toPx()
+                    translationX = px
+                    translationY = px
+                }
                 .clip(HeroCardShape)
                 .clickable(
                     interactionSource = interactionSource,
@@ -346,10 +385,10 @@ fun GamifiedHeroBannerCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     // Subtle corner registration marks
+                    val tickColor = semantics.heroOnSurface.copy(alpha = 0.14f)
                     Canvas(modifier = Modifier.matchParentSize()) {
                         val tickLen = 8.dp.toPx()
                         val inset = 10.dp.toPx()
-                        val tickColor = Color.White.copy(alpha = 0.14f)
                         val sw = 1.dp.toPx()
                         // Top-right tick
                         drawLine(tickColor, Offset(size.width - inset - tickLen, inset), Offset(size.width - inset, inset), sw)
@@ -428,7 +467,7 @@ fun TactileButton(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 46.dp)
-                .offset(y = offsetY)
+                .graphicsLayer { translationY = offsetY.toPx() }
                 .clip(ButtonShape)
                 .background(effectiveContainer)
                 .border(1.5.dp, borderStrokeColor, ButtonShape)
@@ -508,7 +547,11 @@ fun BentoActionTile(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .offset(x = pressOffset, y = pressOffset)
+                .graphicsLayer {
+                    val px = pressOffset.toPx()
+                    translationX = px
+                    translationY = px
+                }
                 .clip(CardShape)
                 .clickable(
                     interactionSource = interactionSource,
